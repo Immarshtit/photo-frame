@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>사진 프레임</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 사진이 밖으로 나가지 못하게 막는 줄. connect-src 'none' 을 풀지 말 것 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; font-src 'self' file:; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<style>
+/* 글꼴: Pretendard, Chakra Petch, 도현 (모두 SIL OFL 1.1, 상업적 사용 가능). 파일은 원본 그대로. 전문은 font 폴더 */
+@font-face{font-family:Pretendard Frame;font-weight:400;src:url(font/Pretendard-Regular.otf)}
+@font-face{font-family:Pretendard Frame;font-weight:600;src:url(font/Pretendard-SemiBold.otf)}
+@font-face{font-family:Chakra Frame;font-weight:400;src:url(font/ChakraPetch-Regular.ttf)}
+@font-face{font-family:Chakra Frame;font-weight:600;src:url(font/ChakraPetch-SemiBold.ttf)}
+@font-face{font-family:DoHyeon Frame;font-weight:400 600;src:url(font/DoHyeon-Regular.ttf)}
+:root{color-scheme:light dark;--bg:light-dark(#ececec,#1a1a1a);--ink:light-dark(#141414,#f0f0f0);--dim:light-dark(#595959,#adadad);--card:light-dark(#fff,#262626);--line:light-dark(#bdbdbd,#4a4a4a);--red:light-dark(#c41d12,#ff6a5c);--fill:#c41d12;--film:#0c0c0c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Frame",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+header{padding-block:22px 18px}
+header a{display:inline-block;padding:10px 18px 10px 0;color:inherit;text-underline-offset:4px}
+h1{font-size:clamp(30px,5vw,42px);line-height:1.05;margin:2px 0 10px;letter-spacing:-.02em}
+h2{font-size:18px;line-height:1.3;margin:0 0 10px}
+p{margin:0;max-width:62ch}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:is(button,select,input,summary):focus-visible,.drop:focus-within{outline:3px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+.drop{position:relative;display:grid;place-items:center;text-align:center;min-height:210px;padding:24px;border:2px dashed var(--dim);border-radius:6px;background:var(--card)}
+.drop b{font-size:21px}.drop span{color:var(--dim)}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+body.over .drop,body.over #stage{outline:3px solid var(--red);outline-offset:3px}
+#msg{margin-top:12px;color:var(--red);font-weight:600;white-space:pre-line}#msg:not(:empty){margin-bottom:12px}
+#work{display:grid;gap:22px;padding-bottom:36px}
+#stage{background:light-dark(#d3d3d3,#0c0c0c);display:grid;place-items:center;padding:14px;border-radius:4px}
+#view{display:block;max-width:100%;max-height:min(62vh,720px);box-shadow:0 1px 10px #0004}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:46px;padding:8px 16px;border:1px solid var(--line);background:var(--card);border-radius:4px;font-weight:600;position:relative}
+.btn input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.btn:disabled{opacity:.45;cursor:default}
+#strip{display:flex;gap:6px;overflow-x:auto;margin:10px 0 0;padding:4px}
+#strip button{flex:none;width:76px;height:76px;padding:0;border:3px solid #0000;background:var(--film);border-radius:4px;overflow:hidden}
+#strip canvas{width:100%;height:100%;object-fit:contain;display:block}
+#strip [aria-pressed=true]{border-color:var(--red)}
+#strip button{position:relative}#strip .own::after{content:"따로";position:absolute;left:0;bottom:0;padding:0 6px;background:var(--fill);color:#fff;font-size:12px;line-height:19px;border-radius:0 3px 0 0}
+@property --p{syntax:"<number>";inherits:false;initial-value:0}
+.pie{position:relative;display:grid;place-items:center;width:46px;height:46px;flex:none;font:600 12px/1 "Pretendard Frame",sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+.pie::before,.pie::after{content:"";position:absolute;inset:0;border-radius:50%;-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(closest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px))}
+.pie::before{background:conic-gradient(#ff5a48 calc(var(--p)*1turn),#ffffff40 0)}.pie{--p:0;transition:--p .35s linear}.pie::before{--p:inherit}
+.pie.run::after{background:conic-gradient(#0000 70%,#ffffffd0);animation:pie 1.1s linear infinite}@keyframes pie{to{transform:rotate(1turn)}}
+#strip .pie{display:none;position:absolute;inset:0;margin:auto}#strip .job .pie{display:grid}#strip .job canvas{opacity:.35}#strip .fin .pie::after{content:"✓";inset:auto;-webkit-mask:none;mask:none;font-size:22px;border-radius:0}
+#strip .ghost{flex:none;width:76px;height:76px;position:relative;background:var(--film);border-radius:4px}#strip .ghost .pie{display:grid}
+#state b{display:block;color:#fff;font-size:15px}
+@media(prefers-reduced-motion:reduce){.pie{transition:none}.pie.run::after{animation:none;background:none}}
+#rd{width:min(100% - 24px,560px);max-height:min(88dvh,760px);padding:0;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);overscroll-behavior:contain}#rd::backdrop{background:#000a}
+#rd[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.rdT,.rdB{display:grid;gap:8px;padding:16px}.rdT h2{margin:0;font-size:21px}.rdT .go{min-height:54px;background:var(--fill);border-color:var(--fill);color:#fff;font-size:18px}
+#rdL{list-style:none;margin:0;padding:0 16px;overflow-y:auto;border-block:1px solid var(--line)}
+#rdL li{display:grid;grid-template-columns:52px minmax(0,1fr) 82px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}#rdL li:first-child{border-top:0}
+#rdL canvas{width:52px;height:52px;object-fit:contain;background:var(--film);border-radius:3px}#rdL b{display:block;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+#rdL a{display:grid;place-items:center;padding:4px;white-space:nowrap;text-decoration:none;color:inherit}#rdL .got a{border-color:#0000;background:none;color:var(--dim);font-weight:400}
+#themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+#themes button{padding:6px 6px 5px;border:2px solid var(--line);background:var(--card);border-radius:5px;font-size:14px;line-height:1.35}
+#themes canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:light-dark(#d3d3d3,#0c0c0c);margin-bottom:4px}
+#themes [aria-pressed=true]{border-color:var(--red);color:var(--red);font-weight:600}
+.set{display:grid;gap:18px;align-content:start}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:44px;padding:6px 14px;border:1px solid var(--line);background:var(--card);border-radius:4px}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+label{display:block;font-size:14px;color:var(--dim)}
+input[type=text],select{display:block;width:100%;margin-top:4px;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:9px 12px;min-height:46px}
+input[type=range]{display:block;width:100%;height:36px;margin:0;accent-color:var(--fill)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
+summary{cursor:pointer;min-height:44px;padding:9px 0;font-weight:600;font-size:18px}
+.small{font-size:14px;color:var(--dim)}
+nav.bar{position:sticky;bottom:0;background:var(--film);color:#f4f4f4;padding-bottom:env(safe-area-inset-bottom,0px);z-index:2}
+nav.bar .in{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-height:62px}
+nav.bar span{flex:1;font-size:14px;color:#cfcfcf;line-height:1.3}
+nav.bar button{flex:none;min-height:46px;padding:6px 16px;border:1px solid #777;border-radius:4px;background:none;font-weight:600}
+nav.bar .go{background:var(--fill);border-color:var(--fill);color:#fff}
+nav.bar button:disabled{opacity:.5;cursor:default}
+@media(min-width:900px){#work{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:30px}#left{position:sticky;top:16px;align-self:start}}
+/* 휴대폰 세로: 고르는 동안 미리보기가 위에 붙어 있게 */
+@media(max-width:899px) and (min-height:600px){#work{gap:14px}#left{display:contents}#stage{position:sticky;top:0;z-index:1;margin-inline:calc(-1*max(16px,3vw));border-radius:0;padding:10px;box-shadow:0 4px 10px #0003}#view{max-height:34vh}#strip,#left .row{margin:0!important}}
+.chk{display:flex;align-items:center;gap:12px;min-height:50px;padding:6px 0;font-size:17px;font-weight:600;color:var(--ink);cursor:pointer}
+.chk input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--fill)}.chk small{font-weight:400;font-size:14px;color:var(--dim)}
+.site{border-top:1px solid var(--line)}.site:last-child{border-bottom:1px solid var(--line)}
+.site .out{display:grid;gap:8px;padding-bottom:14px}
+.site canvas{display:block;justify-self:center;max-width:100%;max-height:min(46vh,430px);box-shadow:0 1px 8px #0004}
+.site canvas.grab{cursor:grab}.site canvas.grab:active{cursor:grabbing}.site canvas:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.drop.slim{min-height:112px;padding:16px;margin-bottom:16px}
+#demo{display:grid;gap:8px;margin-top:10px}
+#hd{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--film);color:#f4f4f4;overflow:hidden;overscroll-behavior:contain}
+#hd[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}#hd::backdrop{background:#0c0c0c}
+.hdT{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 12px}.hdT h2{margin:0;font-size:17px;text-align:center}
+#hd button{min-height:44px;min-width:44px;padding:5px 13px;border:1px solid #6a6a6a;border-radius:4px;background:none;color:#f4f4f4;font-weight:600;white-space:nowrap}
+#hd #hdOk{background:var(--fill);border-color:var(--fill);color:#fff}#hd button:disabled{opacity:.4;cursor:default}
+#hd [aria-pressed=true]{background:#f0f0f0;color:#141414;border-color:#f0f0f0}
+#hdS{position:relative;overflow:hidden}#hdC{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}#hdC:focus-visible{outline:3px solid #ff6a5c;outline-offset:-3px}
+.hdB{display:grid;gap:8px;padding:10px 12px max(12px,env(safe-area-inset-bottom,0px));width:100%;max-width:720px;margin:auto}.hdB .seg{flex-wrap:nowrap}.hdB .seg button{flex:1 1 0}.hdR{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#hdM{font-size:14px;min-height:21px;color:#cfcfcf}#hdM.warn{color:#ffb4a8}
+@media(max-height:560px) and (min-width:640px){#hd[open]{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 340px}.hdT{grid-column:1/-1;padding-block:4px}.hdB{align-content:center;overflow-y:auto}}
+</style></head>
+<body>
+<header class="in">
+<h1>사진 프레임</h1>
+<p>고른 사진은 기기 내에서만 처리합니다. 저장한 사진에는 프레임에 표기한 EXIF 정보만 남습니다.</p>
+</header>
+<main class="in">
+<div class="drop" id="drop"><div><b>사진 고르기</b><br><span>여러 장도 돼요. JPG · PNG · WebP</span></div><input type="file" id="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" aria-label="사진 고르기"></div>
+<p id="msg" role="status"></p>
+<div id="work" hidden>
+<section id="left">
+<div id="stage"><canvas id="view" role="img" aria-label="프레임을 씌운 미리보기"></canvas></div>
+<div id="demo" hidden><h2 style="margin:0">샘플 사진 비율</h2><div class="seg" id="dratio"></div></div>
+<div id="strip" hidden></div>
+<div class="row" id="edit1" style="margin-top:10px"><label class="btn" style="font-size:16px;color:inherit">사진 더하기<input type="file" id="more" multiple accept="image/jpeg,image/png,image/webp,image/avif" aria-label="사진 더하기"></label><button class="btn" id="hide">모자이크·블러</button><button class="btn" id="drop1">이 사진 빼기</button></div>
+</section>
+<div class="set">
+<section id="scope" hidden><h2>어디에 적용할까요?</h2><div class="seg" id="who"></div><p class="small" id="whonote" style="margin-top:6px"></p><div class="row" id="wholine" style="margin-top:8px"><button class="btn" id="spread" type="button">이 설정을 모든 사진에 적용</button><button class="btn" id="undo" type="button">되돌리기</button></div></section>
+<section><h2>프레임</h2><div id="themes"></div></section>
+<section data-for="text"><h2>글꼴</h2><div class="seg" id="face"></div></section>
+<section data-for="colors"><h2>바탕</h2><div class="seg" id="color"></div></section>
+<section data-for="margin"><label>여백<input type="range" id="margin" min="0" max="12" step="0.5"></label></section>
+<section data-for="pos"><label>자를 위치 (위 ↔ 아래)<input type="range" id="pos" min="0" max="100"></label></section>
+<section data-for="title"><label>글 (제목·장소·서명)<input type="text" id="title" maxlength="60" autocomplete="off"></label><p class="small" id="glyph"></p></section>
+<section><h2>전체 비율</h2><div class="seg" id="ratio"></div><p class="small" style="margin-top:6px">사진은 자르지 않고 바탕을 넓혀서 맞춰요.</p></section>
+<section data-for="text"><h2>보여줄 정보</h2><div class="seg" id="show"></div><p class="small" id="empty" style="margin-top:6px;color:var(--red)" hidden>이 사진에 보여줄 정보가 없어요. 아래 ‘촬영 정보 고치기’에서 적을 수 있어요.</p><p class="small" id="sell" style="margin-top:6px">판매할 사진이면 제조사·기종·렌즈 이름을 꺼 두는 편이 안전해요.</p></section>
+<details id="edit"><summary>촬영 정보 고치기</summary><p class="small" id="noinfo" style="margin-bottom:8px"></p><div class="grid" id="fields"></div></details>
+<section><h2 style="margin-bottom:2px">올릴 곳</h2><p class="small" style="margin-bottom:8px">체크하면 원본과 함께 그 사이트용 사진도 저장돼요. 여기부터는 모든 사진에 같이 적용돼요.</p><div id="sites"></div></section>
+<section><h2>저장</h2><div class="grid"><label>형식<select id="type"><option value="webp">WebP (작은 용량)</option><option value="jpeg">JPG</option><option value="png">PNG (무손실)</option></select></label><label>크기 (긴 변)<select id="size"><option value="2048">2048 (SNS)</option><option value="3840">3840 (4K)</option><option value="0">원본 크기</option></select></label><label id="qbox">품질 <output id="qv"></output><input type="range" id="q" min="60" max="100"></label></div><label class="chk" id="zipbox" hidden><input type="checkbox" id="zip"><span>모두 저장할 때 ZIP 하나로 묶기</span></label><p class="small" id="slow" style="margin-top:6px" hidden>고화소 사진을 원본 크기 WebP로 바꾸면 한 장에 10초 넘게 걸릴 수 있어요. 급할 때는 JPG나 3840이 훨씬 빨라요.</p></section>
+</div>
+</div>
+</main>
+<footer class="in small" style="padding-block:20px 28px;line-height:1.7">
+<p>아이디어를 얻은 곳: <a href="https://exif-frame.yuru.cam" target="_blank" rel="noopener noreferrer" style="color:inherit">EXIF Frame</a> (<a href="https://github.com/jeonghyeon-net/exif-frame" target="_blank" rel="noopener noreferrer" style="color:inherit">jeonghyeon-net/exif-frame</a>). 코드와 그림은 가져오지 않았고 Claude의 도움을 받아 제작됐습니다.</p>
+<p>카메라와 휴대폰의 회사, 제품 이름은 각 회사의 상표입니다. 이 도구는 그 회사들과 관련이 없습니다.</p>
+</footer>
+<nav class="bar" aria-label="저장" hidden><div class="in"><i class="pie" id="pie" aria-hidden="true" hidden></i><span id="state" role="status"></span><button id="all" hidden>모두 저장</button><button id="save" class="go">저장</button></div></nav>
+<dialog id="rd" aria-labelledby="rdH">
+<div class="rdT"><h2 id="rdH"></h2><p class="small" id="rdP"></p><button class="btn go" id="rdN" type="button"></button><button class="btn" id="rdZ" type="button"></button></div>
+<ul id="rdL"></ul>
+<div class="rdB"><button class="btn" id="rdX" type="button">닫기</button></div>
+</dialog>
+<dialog id="hd" aria-labelledby="hdN">
+<div class="hdT"><button type="button" id="hdNo">취소</button><h2 id="hdN">가릴 곳 고르기</h2><button type="button" id="hdOk">적용</button></div>
+<div id="hdS"><canvas id="hdC" tabindex="0" role="img" aria-label="가릴 곳을 끌어서 고르는 사진. 가리개 추가를 누른 뒤 화살표로 옮길 수도 있어요"></canvas></div>
+<div class="hdB"><p id="hdM" role="status"></p><div class="hdR"><div class="seg" id="hdK"></div><div class="seg" id="hdO"></div></div><div class="seg" id="hdL"></div><div class="seg"><button type="button" id="hdZ0" aria-label="작게 보기">−</button><button type="button" id="hdZ1" aria-label="크게 보기">+</button><button type="button" id="hdA">가리개 추가</button><button type="button" id="hdD">지우기</button></div></div>
+</dialog>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
+
+/* ───── 촬영 정보 읽기 (JPG·PNG·WebP 의 EXIF, XMP) ───── */
+const SZ = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8], utf = new TextDecoder();
+const str = (v, o, n) => utf.decode(new Uint8Array(v.buffer, v.byteOffset + o, n));
+function tiff(v, b) {
+  const mark = v.getUint16(b); if (mark !== 0x4949 && mark !== 0x4d4d) return null;
+  const le = mark === 0x4949, u16 = o => v.getUint16(o, le), u32 = o => v.getUint32(o, le);
+  const ifd = off => { const m = new Map(); try { const n = u16(b + off); for (let i = 0; i < n; i++) { const e = b + off + 2 + i * 12, t = u16(e + 2), c = u32(e + 4), s = (SZ[t] || 0) * c; m.set(u16(e), { t, c, o: s <= 4 ? e + 8 : b + u32(e + 8) }); } } catch (_) { /* 잘린 파일은 읽은 데까지 */ } return m; };
+  const one = (t, o) => t === 3 ? u16(o) : t === 4 ? u32(o) : t === 5 ? u32(o) / u32(o + 4) : t === 10 ? v.getInt32(o, le) / v.getInt32(o + 4, le) : null;
+  const get = (m, k) => { const e = m.get(k); if (!e) return null; try { if (e.t === 2) return str(v, e.o, Math.min(e.c, 200)).split('\0')[0].trim(); if (e.c === 1) return one(e.t, e.o); return Array.from({ length: Math.min(e.c, 8) }, (_, i) => one(e.t, e.o + i * SZ[e.t])); } catch (_) { return null; } };
+  return { ifd, get, first: () => ifd(u32(b + 4)) };
+}
+function fromExif(v, b) {
+  const r = {}, x = tiff(v, b); if (!x) return r;
+  const a = x.first(), p = x.get(a, 0x8769), e = p ? x.ifd(p) : new Map(), num = n => Array.isArray(n) ? n[0] : n;
+  Object.assign(r, { make: x.get(a, 271), model: x.get(a, 272), lens: x.get(e, 42036), fl: x.get(e, 37386), fl35: x.get(e, 41989), f: x.get(e, 33437), t: x.get(e, 33434), iso: num(x.get(e, 34855)), date: x.get(e, 36867) });
+  const mk = e.get(37500); // 니콘은 렌즈·ISO 가 제조사 메모에만 있는 기종이 있다 (D750, D70)
+  if (mk && /^nikon/i.test(r.make || '') && str(v, mk.o, 5) === 'Nikon') {
+    const n = tiff(v, mk.o + 10); if (n) { const m = n.first(), l = n.get(m, 0x84), g = n.get(m, 2);
+      if (!r.lens && Array.isArray(l) && l[0] > 0) { const z = q => +q.toFixed(1), p = (i, j) => l[i] === l[j] ? z(l[i]) : z(l[i]) + '-' + z(l[j]); r.lens = `${p(0, 1)}mm f/${p(2, 3)}`; }
+      if (!r.iso && Array.isArray(g)) r.iso = g[1]; }
+  }
+  return r;
+}
+function fromXmp(s) {
+  const g = (...ks) => { for (const k of ks) { const m = s.match(new RegExp(k + '="([^"]*)"')) || s.match(new RegExp('<' + k + '>\\s*(?:<rdf:(?:Seq|Alt|Bag)>\\s*<rdf:li[^>]*>)?([^<]+)<')); if (m && m[1].trim()) return m[1].trim().replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); } return null; };
+  const n = (...k) => { const x = g(...k); if (!x) return null; const [a, b] = x.split('/').map(Number); return b ? a / b : a || null; };
+  return { make: g('tiff:Make'), model: g('tiff:Model'), lens: g('exifEX:LensModel', 'aux:Lens'), fl: n('exif:FocalLength'), fl35: n('exif:FocalLengthIn35mmFilm'), f: n('exif:FNumber'), t: n('exif:ExposureTime'), iso: n('exif:ISOSpeedRatings', 'exifEX:PhotographicSensitivity'), date: g('exif:DateTimeOriginal', 'photoshop:DateCreated') };
+}
+async function readInfo(file) {
+  let ex = {}, xm = {}, px; const view = async (a, b) => new DataView(await file.slice(a, b).arrayBuffer());
+  try {
+    const v = await view(0, 1 << 20), L = v.byteLength, XA = 'http://ns.adobe.com/xap/1.0/\0';
+    if (v.getUint16(0) === 0xffd8) {
+      for (let o = 2; o + 4 < L && v.getUint8(o) === 0xff;) { const m = v.getUint8(o + 1), n = v.getUint16(o + 2); if (m === 0xda) break; if (m >= 0xc0 && m <= 0xc3) px = v.getUint16(o + 5) * v.getUint16(o + 7);
+        if (m === 0xe1) { const end = Math.min(n - 2, L - o - 4); if (str(v, o + 4, 4) === 'Exif') ex = fromExif(v, o + 10); else if (end > XA.length && str(v, o + 4, XA.length) === XA) xm = fromXmp(str(v, o + 4 + XA.length, end - XA.length)); }
+        o += 2 + n; }
+    } else if (v.getUint32(0) === 0x89504e47) {
+      px = v.getUint32(16) * v.getUint32(20);
+      for (let o = 8; o + 8 < L;) { const n = v.getUint32(o), t = str(v, o + 4, 4); if (t === 'IDAT') break; const end = Math.min(n, L - o - 8);
+        if (t === 'eXIf') ex = fromExif(v, o + 8); if (t === 'iTXt' && str(v, o + 8, 17) === 'XML:com.adobe.xmp') xm = fromXmp(str(v, o + 25, end - 17)); o += n + 12; }
+    } else if (str(v, 0, 4) === 'RIFF' && str(v, 8, 4) === 'WEBP') {
+      for (let o = 12, k = 0; o + 8 <= file.size && k < 200; k++) { const h = await view(o, o + 8), t = str(h, 0, 4), n = h.getUint32(4, true);
+        if ((t === 'EXIF' || t === 'XMP ') && n < 1 << 21) { const d = await view(o + 8, o + 8 + n); if (t === 'XMP ') xm = fromXmp(str(d, 0, n)); else ex = fromExif(d, n > 6 && str(d, 0, 4) === 'Exif' ? 6 : 0); }
+        o += 8 + n + (n & 1); }
+    }
+  } catch (e) { console.warn('촬영 정보를 다 읽지 못함', e); }
+  const r = {}; for (const k of ['make', 'model', 'lens', 'fl', 'fl35', 'f', 't', 'iso', 'date']) r[k] = ex[k] || xm[k] || null;
+  return Object.assign(tidy(r), px ? { px } : {});
+}
+const ROMAN = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII'];
+function tidy(r) {
+  const t = s => (s || '').replace(/\0/g, '').replace(/\s+/g, ' ').trim(), n = x => +(+x).toFixed(1);
+  let make = t(r.make).replace(/ (CORPORATION|CORP\.?|IMAGING CORP.*|CO\.,? ?LTD\.?)$/i, ''), model = t(r.model);
+  if (/^samsung/i.test(make)) make = 'SAMSUNG';
+  if (make && model.toLowerCase().startsWith(make.toLowerCase() + ' ')) model = model.slice(make.length + 1);
+  model = model.replace(/^Z (\d)/, 'Z$1').replace(/^ILCE-(\d+)([A-Z]?)(?:M(\d))?$/, (_, a, b, m) => 'α' + a + b + ROMAN[m || 0]);
+  let lens = t(r.lens); if (/^-+$/.test(lens)) lens = ''; if (model && lens.toLowerCase().includes(model.toLowerCase() + ' ')) lens = lens.slice(lens.toLowerCase().indexOf(model.toLowerCase()) + model.length + 1);
+  const fl = r.fl35 > r.fl * 3 ? r.fl35 : r.fl; // 휴대폰은 실제 초점거리가 아주 짧아 35mm 환산값을 쓴다
+  const m = lens.match(/^([\d.]+)(?:-([\d.]+))? ?mm f\/([\d.]+)(?:-([\d.]+))?$/); if (m) lens = `${+m[1]}${m[2] ? '-' + +m[2] : ''}mm f/${+m[3]}${m[4] ? '-' + +m[4] : ''}`;
+  const d = t(r.date).match(/^(\d{4})[:-](\d\d)[:-](\d\d)(?:[ T](\d\d:\d\d))?/);
+  return { make, model, lens, focal: fl ? n(fl) + 'mm' : '', focal35: r.fl35 ? n(r.fl35) + 'mm' : '', ap: r.f ? 'f/' + n(r.f) : '', sh: r.t ? (r.t < .3 ? '1/' + Math.round(1 / r.t) : n(r.t)) + 's' : '', iso: r.iso ? 'ISO ' + r.iso : '', date: d && d[1] !== '0000' ? `${d[1]}.${d[2]}.${d[3]}` : '', time: d && d[4] || '' };
+}
+
+/* ───── 프레임 ───── 길이 단위 u = 사진 크기에 비례 (√(가로×세로) / 100) */
+// 각진 글꼴은 영문·숫자가 Chakra Petch, 한글이 도현. 두 글꼴에 없는 글자는 Pretendard 로 나온다
+const FACE = { soft: '"Pretendard Frame",sans-serif', edge: '"Chakra Frame","DoHyeon Frame","Pretendard Frame",sans-serif' };
+const COL = { white: { bg: '#fff', ink: '#151515', dim: '#767676', rule: '#d0d0d0' }, black: { bg: '#0c0c0c', ink: '#f3f3f3', dim: '#a0a0a0', rule: '#444' }, blur: { bg: '#222', ink: '#fff', dim: '#e2e2e2', rule: '#ffffff66' } };
+function pen(c, u, F) {
+  const set = (z, o) => { c.font = `${o.w || 400} ${z * u}px ${F}`; if ('letterSpacing' in c) c.letterSpacing = (o.ls || 0) * z * u + 'px'; };
+  const len = (s, z, o) => { set(z, o); return c.measureText(s).width; };
+  const t = (s, x, y, size, o = {}) => { // 정한 폭을 넘으면 줄인다
+    if (!s) return 0; let z = size, w = len(s, z, o); if (o.max && w > o.max) { z = size * o.max / w; w = len(s, z, o); }
+    c.fillStyle = o.c; c.textBaseline = 'middle'; c.textAlign = o.a || 'left'; c.fillText(s, x, y); return w; };
+  t.len = (s, size, o = {}) => s ? len(s, size, o) : 0; return t;
+}
+const join = (a, s = '  ·  ') => a.filter(Boolean).join(s);
+const T = [
+  { id: 'line', name: '한 줄', margin: 1, colors: 1, text: 1, lay: g => box(g, g.m, g.any ? Math.max(g.m, 1.5 * g.u) + 5.5 * g.u : g.m), paint: (g, L, t) => { if (g.any) t(join([join([g.cam, g.lens]), g.exp, g.date], '    '), L.W / 2, L.y + L.h + (L.H - L.y - L.h) / 2, 2.3, { a: 'center', c: g.c.ink, max: L.w }); } },
+  { id: 'two', name: '두 줄', margin: 1, colors: 1, text: 1, lay: g => box(g, g.m, g.any ? g.m * .6 + 9.5 * g.u : g.m), paint: (g, L, t) => { const y = L.y + L.h + (L.H - L.y - L.h) / 2, a = join([g.cam, g.lens]), b = join([g.exp, g.date]), two = a && b; t(a, L.W / 2, y - (two ? 1.9 * g.u : 0), 2.7, { w: 600, a: 'center', c: g.c.ink, max: L.w }); t(b, L.W / 2, y + (two ? 1.9 * g.u : 0), 2.1, { a: 'center', c: g.c.dim, max: L.w }); } },
+  { id: 'strap', name: '아래 띠', colors: 1, text: 1, lay: g => ({ W: g.pw, H: g.ph + (g.any ? 11.5 * g.u : 0), x: 0, y: 0, w: g.pw, h: g.ph }), paint: (g, L, t) => {
+    const u = g.u, y = L.h + 5.75 * u, p = 4 * u, lines = (a, b, x, al, max) => { const d = a && b ? 1.75 * u : 0; return Math.max(t(a, x, y - d, 2.6, { w: 600, a: al, c: g.c.ink, max }), t(b, x, y + d, 2, { a: al, c: g.c.dim, max })); };
+    lines(g.cam, g.lens, p, 'left', L.W * .44); const w = lines(g.exp, g.date, L.W - p, 'right', L.W * .42); if (w && (g.cam || g.lens)) { g.x.fillStyle = g.c.rule; g.x.fillRect(L.W - p - w - 2.2 * u, y - 3 * u, Math.max(.16 * u, 1), 6 * u); } } },
+  { id: 'shot', name: 'Shot on', margin: 1, colors: 1, text: 1, lay: g => box(g, g.m, g.any ? g.m * .6 + 10.5 * g.u : g.m), paint: (g, L, t) => { const u = g.u, y = L.y + L.h + (L.H - L.y - L.h) / 2, b = join([g.exp, g.lens, g.date]), y1 = g.cam && b ? y - 2 * u : y, x = g.x;
+    if (g.cam) { const a = t.len('Shot on ', 3.2), k = t.len(g.cam, 3.2, { w: 600 }), z = Math.min(1, L.w / (a + k)), s = L.W / 2 - (a + k) * z / 2; t('Shot on ', s, y1, 3.2 * z, { c: g.c.dim }); t(g.cam, s + a * z, y1, 3.2 * z, { w: 600, c: g.c.ink }); }
+    t(b, L.W / 2, g.cam ? y + 2.2 * u : y, 2, { a: 'center', c: g.c.dim, max: L.w }); } },
+  { id: 'plain', name: '여백만', margin: 1, colors: 1, lay: g => box(g, g.m, g.m), paint() {} },
+  { id: 'film', name: '필름', text: 1, dark: 1, lay: g => { const b = 9 * g.u, e = 1.4 * g.u; return g.pw >= g.ph ? { W: g.pw + 2 * e, H: g.ph + 2 * b, x: e, y: b, w: g.pw, h: g.ph } : { W: g.pw + 2 * b, H: g.ph + 2 * e, x: b, y: e, w: g.pw, h: g.ph }; }, paint: (g, L, t) => {
+    const x = g.x, u = g.u, port = g.pw < g.ph, len = port ? L.H : L.W, br = port ? L.W : L.H, n = Math.max(8, Math.round(len / (6.2 * u))), pitch = len / n, hw = 2.7 * u, hh = 3.7 * u, ink = '#f2a33a';
+    x.save(); if (port) { x.translate(0, L.H); x.rotate(-Math.PI / 2); } x.fillStyle = '#f3f0ea';
+    for (const y of [3.7 * u, br - 3.7 * u - hh]) for (let i = 0; i < n; i++) { x.beginPath(); x.roundRect(pitch * (i + .5) - hw / 2, y, hw, hh, .6 * u); x.fill(); }
+    const o = { w: 600, c: ink, ls: .08, max: len * .46 }; t(g.cam, pitch, 1.9 * u, 1.75, o); t(g.lens, len - pitch, 1.9 * u, 1.75, { ...o, a: 'right', max: len * .4 }); t(g.exp, pitch, br - 1.9 * u, 1.75, o); t(g.date, len - pitch, br - 1.9 * u, 1.75, { ...o, a: 'right', max: len * .4 }); x.restore(); } },
+  { id: 'instant', name: '즉석사진', margin: 1, colors: 1, text: 1, title: 1, lay: g => box(g, g.m + 1.5 * g.u, g.m + 14 * g.u), paint: (g, L, t) => { const y = L.y + L.h + (L.H - L.y - L.h) * .47, b = join([g.cam, g.exp, g.date]), s = g.title; t(s, L.W / 2, b ? y - 1.9 * g.u : y, 4.2, { w: 600, a: 'center', c: g.c.ink, max: L.w }); t(b, L.W / 2, s ? y + 2.9 * g.u : y, 2, { a: 'center', c: g.c.dim, max: L.w }); } },
+  { id: 'cinema', name: '시네마', text: 1, dark: 1, pos: 1, lay: g => { const h = Math.min(g.ph, g.pw / 2.39), b = Math.max(Math.min((g.ph - h) / 2, .14 * g.pw), 6 * g.u); return { W: g.pw, H: h + 2 * b, x: 0, y: b, w: g.pw, h, sy: (g.ph - h) * g.pos, sh: h }; }, paint: (g, L, t) => { const y = L.y + L.h + (L.H - L.y - L.h) / 2; t(join([g.cam, g.exp, g.date], '     ').toUpperCase().replace(/(\d)MM/g, '$1mm').replace(/F\//g, 'f/').replace(/(\d)S(?=\s|$)/g, '$1s'), L.W / 2, y, 1.9, { a: 'center', c: '#b9b9b9', ls: .14, max: L.W * .9 }); } },
+  { id: 'poster', name: '포스터', margin: 1, colors: 1, text: 1, title: 1, lay: g => { const m = g.m + 2 * g.u, two = g.pw < 95 * g.u, n = [g.title && g.cam, g.lens, g.exp, g.date].filter(Boolean).length, rows = n ? Math.ceil(n / (two ? 2 : 4)) : 0, head = g.title || g.cam; g.rows = rows; g.two = two; return { W: g.pw + 2 * m, H: g.ph + 2 * m + ((head ? 13 : 0) + rows * 8 + (rows ? 2 : 0)) * g.u, x: m, y: m, w: g.pw, h: g.ph }; }, paint: (g, L, t) => {
+    const u = g.u, head = g.title || g.cam; let y = L.y + L.h; if (head) { t(head, L.x - .3 * u, y + 7.6 * u, 8, { w: 600, c: g.c.ink, ls: -.02, max: L.w }); y += 13 * u; }
+    if (!g.rows) return; g.x.fillStyle = g.c.ink; g.x.fillRect(L.x, y, L.w, Math.max(.3 * u, 1)); y += 2 * u; const c = [['CAMERA', g.title && g.cam], ['LENS', g.lens], ['EXPOSURE', g.exp], ['DATE', g.date]].filter(a => a[1]), k = Math.min(g.two ? 2 : 4, c.length), cw = L.w / k;
+    c.forEach((a, i) => { const X = L.x + (i % k) * cw, Y = y + Math.floor(i / k) * 8 * u; t(a[0], X, Y + 1.8 * u, 1.45, { w: 600, c: g.c.dim, ls: .1 }); t(a[1], X, Y + 4.7 * u, 2.15, { c: g.c.ink, max: cw - 2 * u }); }); } },
+  { id: 'over', name: '사진 위에', text: 1, lay: g => ({ W: g.pw, H: g.ph, x: 0, y: 0, w: g.pw, h: g.ph }), paint: (g, L, t) => { if (!g.any) return; const u = g.u, x = g.x, h = 19 * u, q = x.createLinearGradient(0, L.H - h, 0, L.H); q.addColorStop(0, '#0000'); q.addColorStop(1, '#0009'); x.fillStyle = q; x.fillRect(0, L.H - h, L.W, h); const a = join([g.cam, g.lens]), b = join([g.exp, g.date]); t(a, 3.5 * u, L.H - (b ? 6.9 : 4) * u, 2.6, { w: 600, c: '#fff', max: L.W - 7 * u }); t(b, 3.5 * u, L.H - 3.6 * u, 2.1, { c: '#fff', max: L.W - 7 * u }); } },
+];
+const box = (g, m, b) => ({ W: g.pw + 2 * m, H: g.ph + m + b, x: m, y: m, w: g.pw, h: g.ph });
+function blur(src, W, H) { // 작게 줄였다가 조금씩 키워서 흐리게
+  const cv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), r = W / H, s = src.width / src.height; let w = 14, h = Math.max(4, Math.round(14 / r)), c = cv(w, h);
+  const sw = s > r ? src.height * r : src.width, sh = s > r ? src.height : src.width / r; let tmp = cv(224, Math.max(8, Math.round(224 / r))), x = tmp.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, tmp.width, tmp.height);
+  x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(tmp, 0, 0, w, h);
+  for (let i = 0; i < 5; i++) { w *= 2; h *= 2; const n = cv(w, h), y = n.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, w, h); c = n; } return c;
+}
+// 프레임 배치를 계산한다 (pw×ph 는 프레임 안에 들어갈 사진 크기)
+function plan(it, o, pw, ph) {
+  const th = T.find(t => t.id === o.theme), i = it.info, s = o.show, u = Math.sqrt(pw * ph) / 100, on = (k, v) => s[k] ? v : '';
+  const g = { pw, ph, u, m: th.margin ? o.margin * u : 0, c: COL[th.dark ? 'black' : th.colors ? o.color : 'white'], pos: it.pos / 100, title: th.title ? o.title.trim() : '',
+    cam: '', lens: on('lens', i.lens), exp: on('exp', join([s.f35 && i.focal35 || i.focal, i.ap, i.sh, i.iso], '  ')), date: on('date', join([i.date, s.time ? i.time : ''], ' ')) };
+  g.cam = join([on('make', i.make), on('model', i.model)], ' ');
+  g.any = g.cam || g.lens || g.exp || g.date; return { th, g, L: th.lay(g) };
+}
+// 사진을 어디까지 잘라야 프레임을 합친 전체가 비율 R 이 되는지 찾는다. 프레임과 글자는 잘리지 않는다
+function cropFor(it, o, R) {
+  const { pw, ph } = it, q = (w, h) => { const { L } = plan(it, o, w, h); return L.W / L.H; }, now = q(pw, ph); if (!R || Math.abs(now / R - 1) < .003) return [pw, ph];
+  let lo = .04, hi = 1; const wide = now > R; for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2, x = wide ? q(pw * m, ph) : q(pw, ph * m); if (wide ? x > R : x < R) hi = m; else lo = m; }
+  return wide ? [pw * hi, ph] : [pw, ph * hi];
+}
+// size: { long } 긴 변 또는 { width } 너비 이하로 줄인다. site 가 있으면 그 사이트 비율로 자른다
+function draw(cv, src, it, o, size, site) {
+  const S = site && SITES[site]; let R = { '1:1': 1, '4:5': .8, '3:4': .75, '4:3': 4 / 3, '9:16': .5625, '16:9': 16 / 9 }[o.ratio], cw = it.pw, ch = it.ph;
+  if (S) { R = S.ratios[o.sites[site].r]; if (!R) { const { L } = plan(it, o, cw, ch); R = Math.min(S.lim[1], Math.max(S.lim[0], L.W / L.H)); } [cw, ch] = cropFor(it, o, R); }
+  const { th, g, L } = plan(it, o, cw, ch), at = S ? spot(it, site) : { x: .5, y: .5 }, cx = (it.pw - cw) * at.x, cy = (it.ph - ch) * at.y; let W = L.W, H = L.H; if (R) { if (W / H < R) W = H * R; else H = W / R; }
+  const k = Math.min(1, size.width ? size.width / W : size.long ? size.long / Math.max(W, H) : 1); cv.width = Math.max(1, Math.round(W * k)); cv.height = Math.max(1, Math.round(H * k));
+  const x = g.x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = g.c.bg; x.fillRect(0, 0, cv.width, cv.height);
+  if (th.colors && o.color === 'blur') { x.drawImage(blur(src, W, H), 0, 0, cv.width, cv.height); x.fillStyle = '#0007'; x.fillRect(0, 0, cv.width, cv.height); }
+  x.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); x.translate((W - L.W) / 2, (H - L.H) / 2);
+  const q = src.width / it.pw, z = src.height / it.ph; x.drawImage(src, cx * q, (cy + (L.sy || 0)) * z, cw * q, (L.sh || ch) * z, L.x, L.y, L.w, L.h);
+  th.paint(g, L, pen(x, g.u, FACE[o.face])); x.setTransform(1, 0, 0, 1, 0, 0); return { any: !!g.any, W, dx: it.pw - cw, dy: it.ph - ch };
+}
+
+/* ───── 올릴 곳 ───── 2026-12-23 확인: 인스타·X 고객센터(너비 1080·1.91:1~3:4 / 5MB·JPG·PNG·2:1~3:4), 디시 공지(장당 20MB). 디시는 JPG·PNG 를 다시 압축한다는 이용자 글이 많아 WebP */
+const SITES = {
+  insta: { name: '인스타그램', note: '너비 1080 · JPG', tail: 'instagram', ratios: { '3:4': 3 / 4, '4:5': 4 / 5, '1:1': 1, '1.91:1': 1.91, '사진 그대로': 0 }, lim: [3 / 4, 1.91], size: { width: 1080 }, type: 'image/jpeg', q: .95, max: 8e6 },
+  x: { name: 'X (트위터)', note: '5MB 이하 · JPG', tail: 'x', ratios: { '16:9': 16 / 9, '4:3': 4 / 3, '1:1': 1, '3:4': 3 / 4, '사진 그대로': 0 }, lim: [3 / 4, 2], size: { long: 4096 }, type: 'image/jpeg', q: .92, max: 4.9e6 },
+  dc: { name: '디시인사이드', note: '20MB 이하 · WebP', tail: 'dcinside', ratios: { '사진 그대로': 0, '3:2': 3 / 2, '4:3': 4 / 3, '16:9': 16 / 9, '1:1': 1 }, lim: [.1, 10], size: { long: 3840 }, type: 'image/webp', q: .94, max: 19e6 },
+};
+// 모양 설정은 모든 사진이 같이 쓰는 O 와, '이 사진만' 으로 바꾼 사진의 it.own 둘이다. 올릴 곳·저장 설정은 언제나 O
+const STYLE = ['theme', 'face', 'color', 'margin', 'ratio', 'title', 'show'], style = o => structuredClone(Object.fromEntries(STYLE.map(k => [k, o[k]])));
+const opt = it => it && it.own ? { ...O, ...it.own } : O, now = () => opt(list[cur]), W = () => { back = null; return list[cur] && list[cur].own || O; }; // now 는 읽기, W 는 쓰기 (모양을 바꾸면 되돌리기는 사라진다)
+const spot = (it, k) => (it.at ||= {})[k] ||= { x: .5, y: .5 };
+
+/* ───── 화면 ───── */
+const KEY = 'photo-frame-v1', DEF = { theme: 'two', face: 'soft', color: 'white', margin: 4, ratio: 'free', title: '', type: 'webp', size: 3840, q: 94, v: 2, zip: !matchMedia('(pointer:coarse)').matches, sites: { insta: { on: false, r: '3:4' }, x: { on: false, r: '16:9' }, dc: { on: false, r: '사진 그대로' } }, show: { make: true, model: true, lens: true, exp: true, date: true, time: false, f35: false } };
+let O = structuredClone(DEF), list = [], cur = 0, busy = false, demo = null, dimg = null, dr = '3:2'; // demo: 사진을 고르기 전에 보이는 샘플
+try { const s = JSON.parse(localStorage.getItem(KEY)) || {}; if (!s.v) { delete s.q; s.v = 2; } /* 예전 기본 품질 92 는 94 로 */ for (const k in DEF) if (typeof s[k] === typeof DEF[k]) O[k] = k === 'show' ? { ...DEF.show, ...s.show } : s[k]; for (const k in SITES) { const a = O.sites[k]; if (!a || !(a.r in SITES[k].ratios)) O.sites[k] = { ...DEF.sites[k] }; } if (!T.some(t => t.id === O.theme)) O.theme = DEF.theme; if (!COL[O.color]) O.color = DEF.color; if (!FACE[O.face]) O.face = DEF.face; } catch (_) { /* 처음이거나 저장 막힘 */ }
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(O)); } catch (_) { /* 저장 못 해도 쓸 수 있다 */ } };
+const msg = s => { $('#msg').textContent = s || ''; $('#msg').style.color = /^(저장했어요|하나만)/.test(s) ? 'inherit' : ''; };
+const FIELD = [['make', '제조사'], ['model', '기종'], ['lens', '렌즈'], ['focal', '초점거리'], ['focal35', '35mm 환산'], ['ap', '조리개'], ['sh', '셔터'], ['iso', 'ISO'], ['date', '날짜'], ['time', '시각']];
+const tiles = T.map(t => { const c = el('canvas', { width: 1, height: 1 }), b = el('button', { type: 'button', onclick: () => { W().theme = t.id; change(); } }, c, t.name); $('#themes').append(b); return { t, c, b }; });
+function seg(id, items, on, click) { const bs = items.map(([v, n]) => { const b = el('button', { type: 'button', textContent: n, onclick: () => { click(v); change(); } }); $(id).append(b); return [v, b]; }); return () => bs.forEach(([v, b]) => b.setAttribute('aria-pressed', !!on(v))); }
+const segs = [seg('#face', [['soft', '기본'], ['edge', '각진']], v => now().face === v, v => { W().face = v; needEdge(); }), seg('#color', [['white', '흰색'], ['black', '검정'], ['blur', '사진 흐림']], v => now().color === v, v => { W().color = v; }),
+  seg('#ratio', [['free', '그대로'], ['1:1', '1:1'], ['4:5', '4:5'], ['3:4', '3:4'], ['4:3', '4:3'], ['9:16', '9:16'], ['16:9', '16:9']], v => now().ratio === v, v => { W().ratio = v; }),
+  seg('#show', [['make', '제조사'], ['model', '기종'], ['lens', '렌즈'], ['exp', '촬영값'], ['date', '날짜'], ['time', '시각'], ['f35', '35mm 환산']], v => now().show[v], v => { const s = W().show; s[v] = !s[v]; if (v === 'time' && s.time) s.date = true; }),
+  seg('#who', [[false, '모든 사진'], [true, '이 사진만']], v => !!(list[cur] && list[cur].own) === v, v => { const it = list[cur]; back = null; if (!!it.own !== v) it.own = v ? style(O) : null; })];
+const cards = Object.entries(SITES).map(([k, S]) => {
+  const box = el('input', { type: 'checkbox', onchange: () => { O.sites[k].on = box.checked; change(); } }), cv = el('canvas', { width: 1, height: 1, tabIndex: 0 }), hint = el('p', { className: 'small' }), sg = el('div', { className: 'seg', id: 'r_' + k }), out = el('div', { className: 'out' }, cv, hint, sg);
+  cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', S.name + '용 미리보기. 잘릴 때는 끌거나 화살표 키로 위치를 맞춥니다'); $('#sites').append(el('div', { className: 'site' }, el('label', { className: 'chk' }, box, el('span', {}, S.name + ' ', el('small', { textContent: S.note }))), out));
+  segs.push(seg('#r_' + k, Object.keys(S.ratios).map(x => [x, x]), v => O.sites[k].r === v, v => { O.sites[k].r = v; }));
+  let info = null, grab = null; const clamp = v => Math.min(1, Math.max(0, v)), item = () => list[cur] || demo;
+  const show = () => { const it = item(); box.checked = O.sites[k].on; out.hidden = !O.sites[k].on; if (out.hidden || !it) return; info = draw(cv, it.proxy, it, opt(it), { long: 1100 }, k); const X = info.dx > 1, Y = info.dy > 1; cv.classList.toggle('grab', X || Y); cv.style.touchAction = X ? 'pan-y' : Y ? 'pan-x' : 'auto'; hint.textContent = X || Y ? `사진을 잡고 ${X ? '좌우로' : '위아래로'} 움직여 위치를 맞추세요.` : '잘리는 부분이 없어요.'; };
+  cv.onpointerdown = e => { if (!info || info.dx <= 1 && info.dy <= 1 || e.button) return; grab = { id: e.pointerId, x: e.clientX, y: e.clientY, at: { ...spot(item(), k) } }; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 붙잡지 못해도 움직임은 받는다 */ } };
+  cv.onpointermove = e => { if (!grab || e.pointerId !== grab.id) return; const z = info.W / cv.getBoundingClientRect().width, a = spot(item(), k); if (info.dx > 1) a.x = clamp(grab.at.x - (e.clientX - grab.x) * z / info.dx); if (info.dy > 1) a.y = clamp(grab.at.y - (e.clientY - grab.y) * z / info.dy); show(); };
+  cv.onpointerup = cv.onpointercancel = () => { grab = null; };
+  cv.onkeydown = e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || !info) return; const a = spot(item(), k); if (d[0] && info.dx > 1) a.x = clamp(a.x + d[0] * .03); else if (d[1] && info.dy > 1) a.y = clamp(a.y + d[1] * .03); else return; e.preventDefault(); show(); };
+  return show;
+});
+const picked = () => Object.keys(SITES).filter(k => O.sites[k].on);
+let edge = null; const needEdge = (f = now().face) => f !== 'edge' ? null : edge ||= Promise.all(['400 20px "Chakra Frame"', '600 20px "Chakra Frame"', '20px "DoHyeon Frame"'].map((f, i) => document.fonts.load(f, i < 2 ? 'A1' : '가'))).then(r => { if (r.some(x => !x.length)) throw 0; paint(); }).catch(() => { edge = null; msg('각진 글꼴을 불러오지 못했어요. 새로고침해 주세요.'); });
+const DR = { '3:2': 3 / 2, '4:3': 4 / 3, '16:9': 16 / 9, '1:1': 1, '3:4': 3 / 4, '2:3': 2 / 3, '9:16': 9 / 16 };
+segs.push(seg('#dratio', Object.keys(DR).map(k => [k, k]), v => dr === v, v => { dr = v; sample(); }));
+function sample() { // 샘플을 고른 비율로 자른다
+  const W = dimg.naturalWidth, H = dimg.naturalHeight, r = DR[dr], w = Math.round(Math.min(W, H * r)), h = Math.round(Math.min(H, W / r)), c = Object.assign(document.createElement('canvas'), { width: w, height: h }); c.getContext('2d').drawImage(dimg, (W - w) * .52, (H - h) / 2, w, h, 0, 0, w, h);
+  demo = { name: '샘플', pw: w, ph: h, proxy: c, mini: small(c, 260), pos: demo ? demo.pos : 50, info: { make: 'Nikon', model: 'Zf', lens: '40mm f/2', focal: '40mm', focal35: '', ap: 'f/8', sh: '1/250s', iso: 'ISO 100', date: '2026.01.01', time: '07:30' } };
+}
+addEventListener('DOMContentLoaded', async () => { if (!window.SAMPLE) return; try { const i = new Image(); await new Promise((ok, no) => { i.onload = ok; i.onerror = no; i.src = window.SAMPLE; }); dimg = i; sample(); if (!list.length) pick(0); } catch (e) { console.warn('샘플을 못 보여 줌', e); } });
+const inputs = FIELD.map(([k, n]) => { const i = el('input', { type: 'text', maxLength: 80, autocomplete: 'off', oninput: () => { list[cur].info[k] = i.value; paint(); } }); $('#fields').append(el('label', {}, n, i)); return [k, i]; });
+// 이 글꼴에 없는 글자(한자 등)는 기기 글꼴로 나오므로 알려 준다
+const lack = s => [...new Set(s)].filter(c => !/[\s\u0020-\u007e\u00a0-\u0148\u014a-\u01c3\u01c5-\u031e\u0321-\u0377\u037a-\u037f\u0384-\u038a\u038c\u038e-\u03a1\u03a3-\u03e1\u03f0-\u049d\u04a0-\u04ff\u052f\u0e3f\u1d43\u1d47-\u1d49\u1d4d\u1d4f-\u1d50\u1d52\u1d56-\u1d58\u1d5b\u1d62-\u1d65\u1d9c\u1da0\u1dbb\u1dbf-\u1df5\u1dfc-\u1f15\u1f18-\u1f1d\u1f20-\u1f45\u1f48-\u1f4d\u1f50-\u1f57\u1f59\u1f5b\u1f5d\u1f5f-\u1f7d\u1f80-\u1fb4\u1fb6-\u1fc4\u1fc6-\u1fd3\u1fd6-\u1fdb\u1fdd-\u1fef\u1ff2-\u1ff4\u1ff6-\u1ffe\u2000-\u200d\u2010-\u2027\u202f-\u2060\u2070-\u2071\u2074-\u208e\u2090-\u209c\u20a0-\u20bf\u20db-\u20de\u20e8\u20f0\u2100-\u2101\u2103\u2105-\u2106\u2109\u2113\u2116-\u2117\u211e-\u2123\u2126\u212a-\u212b\u212e\u2132\u213b\u214d\u214f\u2153\u215a-\u2188\u2190-\u2199\u21a9-\u21aa\u21b0-\u21b1\u21b3-\u21b5\u21ba-\u21bb\u21d0\u21d2\u21d4\u21de-\u21df\u21e4-\u21e5\u21e7\u21ea\u2202\u2205-\u2206\u220f\u2211-\u2212\u221a\u221e\u222b\u2248\u2260\u2264-\u2265\u226a-\u226b\u22ef\u2303\u2305\u2318\u2325-\u2327\u2329-\u232b\u2380\u2387\u238b\u23ce-\u23cf\u2423\u2460-\u2473\u24b6-\u24cf\u24ea-\u24f4\u24ff\u25a0-\u25a2\u25aa\u25b2-\u25b3\u25b6-\u25b7\u25ba-\u25bd\u25c0-\u25c1\u25c4-\u25c7\u25ca-\u25cb\u25cf\u25e6\u25ef\u2600\u2605-\u2606\u263c\u2661\u2665\u266a\u26a0\u2713\u2717\u2756\u2776-\u2789\u27ef\u27f5-\u27fa\u2985-\u2986\u2b06\u2b12-\u2b13\u2b1c\u2c7c\u2c7f\u2dff\u2e18\u3000-\u3003\u3008-\u3011\u3014-\u301f\u3041-\u3094\u3099-\u309e\u30a1-\u30fe\u3131-\u3164\u318d\u321c\u3380-\u3384\u3388-\u33ca\u33cf-\u33d0\u33d3\u33d6\u33d8\u33db-\u33dd\ua69f\ua7ff\ua92e\uac00-\ud7a3\ue000\ue002-\ue05e\ue06a-\ue080\ue093-\ue096\ue0a5-\ue0e6\ue0f3-\ue11c\ue11e-\ue12a\ue131-\ue147\ue14e-\ue164\uee01-\uee05\uf000-\uf057\uf6c3\ufe20-\ufe2d\ufeff\uff01-\uff60\uffa1-\uffbe\uffc2-\uffc7\uffca-\uffcf\uffd2-\uffd7\uffda-\uffdc\uffe0-\uffe1\uffe5-\uffe6\u{1f10b}\u{1f12f}-\u{1f149}\u{1f150}-\u{1f16b}\u{1f170}-\u{1f189}\u{1f850}\u{1f852}\u{f0000}-\u{f0002}]/u.test(c));
+let raf = 0; const paint = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); };
+function render() {
+  const it = list[cur] || demo; if (!it) return; const o = opt(it); $('#empty').hidden = draw($('#view'), it.proxy, it, o, { long: 1600 }).any; cards.forEach(f => f());
+  for (const { t, c, b } of tiles) { draw(c, it.mini, it, { ...o, theme: t.id }, { long: 230 }); b.setAttribute('aria-pressed', t.id === o.theme); }
+  const bad = lack(o.title + Object.values(it.info).join('')); $('#glyph').textContent = bad.length ? `‘${bad.join('')}’ 글자는 넣어 둔 글꼴에 없어 기기 글꼴로 나와요. 판매용이면 다른 글자로 바꿔 주세요.` : '';
+}
+function change() {
+  keep(); segs.forEach(f => f()); const o = now(), th = T.find(t => t.id === o.theme); scope(); document.querySelectorAll('[data-for]').forEach(e => { e.hidden = !th[e.dataset.for]; });
+  $('#margin').value = o.margin; if ($('#title') !== document.activeElement) $('#title').value = o.title; $('#type').value = O.type; $('#size').value = O.size; $('#q').value = O.q; $('#qv').textContent = O.q; $('#qbox').hidden = O.type === 'png'; $('#slow').hidden = O.type !== 'webp' || O.size || !list.some(x => x.pw * x.ph > 2e7); $('#zip').checked = O.zip; $('#zipbox').hidden = list.length < 2; $('#save').textContent = !list.length ? '사진 고르기' : picked().length ? `${picked().length + 1}개 저장` : '저장'; paint();
+}
+function pick(i) {
+  cur = Math.max(0, Math.min(i, list.length - 1)); const has = list.length > 0, on = has || !!demo; $('#work').hidden = $('nav.bar').hidden = !on; $('#drop').hidden = has; $('#drop').classList.toggle('slim', on); $('#demo').hidden = has; $('#edit').hidden = $('#edit1').hidden = !has; if (!has) { strip(); $('#all').hidden = true; if (on) { $('#pos').value = demo.pos; state('샘플로 미리 보는 중'); change(); } return; }
+  const it = list[cur]; inputs.forEach(([k, e]) => { e.value = it.info[k]; }); $('#pos').value = it.pos; const none = !Object.values(it.info).some(Boolean); $('#noinfo').textContent = none ? '이 사진에는 촬영 정보가 없어요. 직접 적으면 프레임에 나와요.' : '이 사진에만 적용돼요. 원본 파일은 바뀌지 않아요.'; if (none) $('#edit').open = true;
+  strip(true); $('#all').hidden = list.length < 2; if (!busy) note = ''; $('#hide').textContent = it.hide.length ? `모자이크·블러 ${it.hide.length}곳` : '모자이크·블러'; bar(); change();
+}
+// 사진 줄. 있는 단추를 그대로 두어야 옆으로 넘긴 자리가 처음으로 돌아가지 않는다
+function strip(follow) {
+  const s = $('#strip'); s.hidden = list.length + ghosts.length < 2;
+  list.forEach((x, j) => { const b = x.tab ||= el('button', { type: 'button', title: x.name, onclick: () => pick(list.indexOf(x)) }); if (b.firstChild !== x.icon) b.replaceChildren(x.icon, x.pie ||= pie()); b.setAttribute('aria-label', `${j + 1}번 ${x.name}${x.own ? ', 따로 적용' : ''}`); b.setAttribute('aria-pressed', j === cur); b.classList.toggle('own', !!x.own); if (s.children[j] !== b) s.insertBefore(b, s.children[j] || null); });
+  ghosts.forEach((g, k) => { const at = list.length + k; if (s.children[at] !== g.box) s.insertBefore(g.box, s.children[at] || null); }); while (s.children.length > list.length + ghosts.length) s.lastChild.remove();
+  const b = follow && !s.hidden && list[cur] && list[cur].tab; if (b) { const m = b.offsetWidth * .6, l = b.offsetLeft - s.offsetLeft, over = l + b.offsetWidth + m - s.clientWidth; if (l - m < s.scrollLeft) s.scrollLeft = l - m; else if (over > s.scrollLeft) s.scrollLeft = over; }
+}
+let ghosts = []; // 여는 중이라 아직 사진이 없는 칸
+let back = null; // 모든 사진에 적용하기 직전 모습 (되돌리기용)
+function scope() {
+  const it = list[cur], many = list.length > 1; $('#scope').hidden = !many; if (!many) return; const n = list.filter(x => x.own).length; strip();
+  $('#whonote').textContent = it.own ? `지금 바꾸는 모양은 ${cur + 1}번 사진에만 적용돼요.` : `지금 바꾸는 모양이 ${n ? `따로 맞춘 ${n}장을 뺀 ` : ''}모든 사진에 같이 적용돼요.`;
+  $('#spread').hidden = !it.own; $('#undo').hidden = !back; $('#wholine').hidden = !it.own && !back;
+}
+$('#spread').onclick = () => { const it = list[cur]; back = { o: style(O), own: list.map(x => [x, x.own]) }; Object.assign(O, structuredClone(it.own)); list.forEach(x => { x.own = null; }); change(); };
+$('#undo').onclick = () => { Object.assign(O, back.o); back.own.forEach(([x, v]) => { x.own = v; }); back = null; change(); };
+// 일하는 동안에는 다른 사진을 봐도 진행 상황이 먼저 나온다. task = { name, at: Map(사진 또는 여는 중인 칸 → 0~1) }
+let task = null, note = '';
+const pie = () => { const p = el('i', { className: 'pie' }); p.setAttribute('aria-hidden', 'true'); return p; };
+function bar() {
+  const S = $('#state'), n = list.length, P = $('#pie'), at = task && [...task.at.values()]; P.hidden = !task; let t = note || (n > 1 ? `${cur + 1} / ${n}장` : ''), sub = '';
+  if (task) { const sum = at.reduce((a, v) => a + v, 0) / at.length, done = at.filter(v => v >= 1).length; P.classList.add('run'); P.style.setProperty('--p', sum); P.textContent = Math.round(sum * 100) + '%'; t = `${task.name}${at.length > 1 ? ` ${done}/${at.length}` : ''}`; sub = n > 1 ? `보는 사진 ${cur + 1}번` : ''; }
+  const now = t + '|' + sub; if (S.dataset.t === now) return; S.dataset.t = now; S.replaceChildren(...task ? [el('b', { textContent: t }), sub] : [t]);
+}
+const state = s => { note = s || ''; bar(); };
+function step(key, v) { // key: 사진(it) 또는 여는 중인 칸
+  if (!task) return; task.at.set(key, v); const box = key.tab || key.box, p = key.pie; if (p) { p.style.setProperty('--p', v); p.classList.toggle('run', v > 0 && v < 1); } if (box) { box.classList.add('job'); box.classList.toggle('fin', v >= 1); } bar();
+}
+function begin(name, keys) { task = { name, at: new Map(keys.map(k => [k, 0])) }; keys.forEach(k => step(k, 0)); $('nav.bar').hidden = false; }
+function end() { task = null; list.forEach(x => x.tab && x.tab.classList.remove('job', 'fin')); bar(); }
+const small = (src, max) => { const k = Math.min(1, max / Math.max(src.width, src.height)), c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(src.width * k)), height: Math.max(1, Math.round(src.height * k)) }), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); return c; };
+function lock(b) { busy = b; for (const e of ['#save', '#all', '#drop1', '#hide', '#more', '#file']) $(e).disabled = b; }
+// 큰 사진을 한꺼번에 펼치면 휴대폰 메모리가 모자라므로, 펼쳐 둔 화소 수가 이만큼을 넘지 않게 한다 (한 화소 = 4바이트)
+const ROOM = (navigator.deviceMemory || 4) >= 8 ? 90e6 : 60e6; let used = 0; const line = [];
+const take = n => new Promise(ok => { line.push([n, ok]); flow(); }), free = n => { used -= n; flow(); };
+function flow() { while (line.length && (!used || used + line[0][0] <= ROOM)) { const [n, ok] = line.shift(); used += n; ok(); } }
+async function open1(f, tell) {
+  const { px = 30e6, ...info } = await readInfo(f); await take(px); tell(.15);
+  try { const bm = await createImageBitmap(f); tell(.75); const proxy = small(bm, 1600), it = { file: f, name: f.name, pw: bm.width, ph: bm.height, raw: proxy, hide: [], proxy, mini: small(proxy, 260), icon: small(proxy, 150), info, pos: 50, own: null }; bm.close(); return it; } finally { free(px); }
+}
+async function add(files) {
+  files = [...files]; if (busy || !files.length) return; lock(true); msg(); const bad = [], first = list.length;
+  ghosts = files.map(() => { const p = pie(); return { pie: p, box: el('div', { className: 'ghost' }, p) }; }); const mine = [...ghosts]; begin('여는 중', mine); strip();
+  const jobs = files.map((f, i) => open1(f, v => step(mine[i], v)).catch(e => { console.warn(e); return null; }).then(x => { step(mine[i], 1); return x; }));
+  for (const [i, j] of jobs.entries()) {
+    const it = await j; ghosts.shift();
+    if (!it) { bad.push(files[i].name); strip(); } else { list.push(it); if (list.length === 1) pick(0); else { strip(); $('#all').hidden = false; scope(); } }
+  }
+  ghosts = []; end(); lock(false); msg(bad.length ? `열지 못한 파일: ${bad.join(', ')}\nRAW·HEIC·PSD는 JPG나 PNG로 바꿔서 넣어 주세요.` : ''); pick(Math.min(first, list.length - 1));
+}
+const EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' }, DIR = { insta: '인스타그램', x: 'X', dc: '디시인사이드' };
+const blobOf = async (c, type, q) => { let b = await new Promise(r => c.toBlob(r, type, q)); if (b && b.type !== type) b = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); if (!b) throw new Error('너무 큰 사진'); return b; };
+// 한 장에서 원본(프레임만 씌운 것)과 체크한 사이트용을 함께 만든다. 큰 사진은 그리자마자 닫고, 오래 걸리는 파일 변환은 다른 사진과 함께 돌린다
+async function make(real) {
+  const o = structuredClone(opt(real)), it = { ...real, info: { ...real.info }, at: structuredClone(real.at || {}) }, tell = v => step(real, v); await fontsReady; if (o.face === 'edge') await needEdge('edge'); const base = it.name.replace(/\.[^.]+$/, ''), src = it.pw * it.ph, L = [['frame', '원본', { long: +o.size || (o.type === 'webp' ? 16383 : 0) }, 'image/' + o.type, o.q / 100, Infinity], ...Object.keys(SITES).filter(k => o.sites[k].on).map(k => { const S = SITES[k]; return [S.tail, DIR[k], { ...S.size }, S.type, S.q, S.max, k]; })];
+  const est = z => { const l = z.long || (z.width ? z.width * 1.4 : 0), m = Math.max(it.pw, it.ph) * 1.1; return Math.round(!l || l > m ? src * 1.2 : src * (l / Math.max(it.pw, it.ph)) ** 2); }, open = src * (it.hide.length ? 2 : 1); let held = open + L.reduce((a, x) => a + est(x[2]), 0), part = 0; await take(held); tell(.05); const give = n => { held -= n; free(n); }, cs = [];
+  try {
+    let bm = await createImageBitmap(it.file); tell(.3); if (it.hide.length) { const v = veil(bm, it); bm.close(); v.close = () => { v.width = v.height = 1; }; bm = v; }
+    try { for (const x of L) { const c = document.createElement('canvas'); cs.push(c); draw(c, bm, it, o, x[2], x[6]); } } finally { bm.close(); } give(open); tell(.4);
+    return await Promise.all(L.map(async ([tail, dir, z, type, q, max], i) => {
+      let c = cs[i], b; for (let n = 0; n < 12; n++) { b = await blobOf(c, type, q); if (b.size <= max) break; if (q > .72) q -= .05; else { const d = small(c, Math.round(Math.max(c.width, c.height) * .85)); c.width = c.height = 1; c = cs[i] = d; } }
+      c.width = c.height = 1; give(est(z)); tell(.4 + .6 * ++part / L.length); return { it: real, dir, file: new File([b], `${base}_${tail}.${EXT[b.type]}`, { type: b.type }) };
+    }));
+  } finally { cs.forEach(c => { c.width = c.height = 1; }); if (held) free(held); }
+}
+/* ───── 가리기: 모자이크·블러 ─────
+   가린 곳은 칸 몇 개의 평균색만 남기고 원래 화소를 덮어쓴다 (되돌릴 수 없음). a = { x, y, w, h: 사진에 대한 비, kind, round, lv } */
+const CELL = { hard: 3, mid: 5, soft: 9 }; // 짧은 쪽을 몇 칸으로 나누나. 적을수록 더 안 보인다
+const sheet = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+function resized(src, x, y, w, h, W, H) { const c = sheet(W, H), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, x, y, w, h, 0, 0, W, H); return c; }
+function veil(src, it, marks = it.hide) {
+  const c = sheet(src.width, src.height), g = c.getContext('2d'); g.drawImage(src, 0, 0);
+  for (const a of marks) {
+    const X = Math.floor(a.x * c.width), Y = Math.floor(a.y * c.height), W = Math.max(1, Math.min(c.width, Math.ceil((a.x + a.w) * c.width)) - X), H = Math.max(1, Math.min(c.height, Math.ceil((a.y + a.h) * c.height)) - Y);
+    const s = a.w * it.pw / (a.h * it.ph), N = a.lv === 'hard' && (s > 2.5 || s < .4) ? 2 : CELL[a.lv], n = Math.max(1, Math.round(s > 1 ? N * s : N)), m = Math.max(1, Math.round(s > 1 ? N : N / s)), soft = a.kind === 'blur';
+    let t = c, x = X, y = Y, w = W, h = H; // 앞서 가린 결과 위에서 절반씩 줄여 평균을 낸다
+    do { const w2 = Math.max(n, Math.ceil(w / 2)), h2 = Math.max(m, Math.ceil(h / 2)); t = resized(t, x, y, w, h, w2, h2); x = y = 0; w = w2; h = h2; } while (w > n || h > m);
+    if (soft) for (let i = 0; i < 4; i++) t = resized(t, 0, 0, t.width, t.height, t.width * 2, t.height * 2);
+    g.save(); if (a.round) { g.beginPath(); g.ellipse(X + W / 2, Y + H / 2, W / 2, H / 2, 0, 0, 7); g.clip(); } g.imageSmoothingEnabled = soft; g.imageSmoothingQuality = 'high'; g.drawImage(t, X, Y, W, H); g.restore();
+  }
+  return c;
+}
+let hd = null; const hdD = $('#hd'), hdC = $('#hdC'), hopt = { kind: 'mosaic', round: false, lv: 'hard' };
+const hsel = () => hd && hd.marks[hd.sel], hset = (k, v) => { hopt[k] = v; const a = hsel(); if (a) { a[k] = v; hdOut(); } hdDraw(); };
+const hsegs = [['#hdK', 'kind', [['mosaic', '모자이크'], ['blur', '블러']]], ['#hdO', 'round', [[false, '네모'], [true, '둥글게']]], ['#hdL', 'lv', [['hard', '굵게'], ['mid', '보통'], ['soft', '약하게']]]].map(([id, k, L]) => { const bs = L.map(([v, n]) => { const b = el('button', { type: 'button', textContent: n, onclick: () => hset(k, v) }); $(id).append(b); return [v, b]; }); return () => bs.forEach(([v, b]) => b.setAttribute('aria-pressed', hopt[k] === v)); });
+const hdOut = () => { hd.out = hd.marks.length ? veil(hd.base, hd.it, hd.marks) : hd.base; };
+const hlim = (v, a, b) => Math.max(a, Math.min(b, v));
+function hdDraw() {
+  if (!hd || !hdD.open) return; const { it } = hd, V = $('#hdS'), X = V.clientWidth, Y = V.clientHeight, d = Math.min(devicePixelRatio || 1, 3); if (!X || !Y) return;
+  const k = hd.k = Math.min((X - 28) / it.pw, (Y - 28) / it.ph) * hd.z, W = it.pw * k, H = it.ph * k, fitTo = (o, size, room) => size <= room - 28 ? (room - size) / 2 : hlim(o, room - 14 - size, 14); hd.ox = fitTo(hd.ox, W, X); hd.oy = fitTo(hd.oy, H, Y);
+  if (hdC.width !== Math.round(X * d) || hdC.height !== Math.round(Y * d)) { hdC.width = Math.round(X * d); hdC.height = Math.round(Y * d); }
+  const g = hdC.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, X, Y); g.imageSmoothingQuality = 'high'; g.drawImage(hd.out, hd.ox, hd.oy, W, H);
+  hd.marks.forEach((a, i) => { const x = hd.ox + a.x * W, y = hd.oy + a.y * H, w = a.w * W, h = a.h * H, on = i === hd.sel; for (const [c, t] of [['#000a', 4], ['#fff', on ? 2 : 1]]) { g.strokeStyle = c; g.lineWidth = t; g.setLineDash(on ? [] : [6, 4]); g.strokeRect(x, y, w, h); } if (on) for (const [p, q] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) { g.fillStyle = '#0c0c0c'; g.fillRect(p - 8, q - 8, 16, 16); g.fillStyle = '#fff'; g.fillRect(p - 7, q - 7, 14, 14); } });
+  hsegs.forEach(f => f()); $('#hdD').disabled = !hsel(); $('#hdZ0').disabled = hd.z <= 1; $('#hdZ1').disabled = hd.z >= 12;
+  const warn = hopt.lv !== 'hard'; $('#hdM').textContent = warn ? '글자나 얼굴을 알아볼 수도 있어요. 번호판은 굵게를 쓰세요.' : hd.marks.length ? `${hd.marks.length}곳을 가렸어요. 잡아서 옮기거나 모서리로 크기를 바꿔요.` : '번호판이나 얼굴 위를 끌어서 덮으세요.'; $('#hdM').classList.toggle('warn', warn);
+}
+const hzoom = (f, x, y) => { const V = $('#hdS'); x ??= V.clientWidth / 2; y ??= V.clientHeight / 2; const z = hlim(hd.z * f, 1, 12), q = z / hd.z; hd.ox = x - (x - hd.ox) * q; hd.oy = y - (y - hd.oy) * q; hd.z = z; hdDraw(); };
+async function hdOpen() {
+  const it = list[cur]; if (!it || busy) return; hd = { it, base: it.raw, marks: it.hide.map(a => ({ ...a })), sel: -1, z: 1, ox: 0, oy: 0, pts: new Map() }; const me = hd; hdOut(); hdD.showModal(); hdDraw(); hdC.focus({ preventScroll: true, focusVisible: false });
+  try { const bm = await createImageBitmap(it.file), b = small(bm, 4096); bm.close(); if (hd === me) { hd.base = b; hdOut(); hdDraw(); } } catch (e) { console.warn('크게 볼 사진을 못 읽음', e); } // 확대했을 때 또렷하게
+}
+const hat = e => { const b = hdC.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+hdC.onpointerdown = e => {
+  if (!hd || e.button) return; e.preventDefault(); hdC.focus({ preventScroll: true, focusVisible: false }); const [x, y] = hat(e), W = hd.it.pw * hd.k, H = hd.it.ph * hd.k; hd.pts.set(e.pointerId, [x, y]); try { hdC.setPointerCapture(e.pointerId); } catch (_) { /* 붙잡지 못해도 움직임은 받는다 */ }
+  if (hd.pts.size === 2) { if (hd.act && hd.act.fresh && hd.marks[hd.act.i]) { hd.marks.splice(hd.act.i, 1); hd.sel = -1; hdOut(); } else if (hd.act && hd.act.a) { Object.assign(hd.marks[hd.act.i], hd.act.a); hdOut(); } hd.act = null; hd.pinch = null; hdDraw(); return; } // 두 손가락은 확대·이동
+  if (hd.pts.size > 2) return;
+  const on = a => [hd.ox + a.x * W, hd.oy + a.y * H, a.w * W, a.h * H], s = hsel(); if (s) { const [l, t, w, h] = on(s), c = [[l, t, 0, 0], [l + w, t, 1, 0], [l, t + h, 0, 1], [l + w, t + h, 1, 1]].map(p => [Math.hypot(p[0] - x, p[1] - y), p]).sort((p, q) => p[0] - q[0])[0]; if (c[0] < 24) { hd.act = { i: hd.sel, x, y, a: { ...s }, h: c[1].slice(2) }; return; } }
+  for (let i = hd.marks.length - 1; i >= 0; i--) { const [l, t, w, h] = on(hd.marks[i]); if (x >= l && x <= l + w && y >= t && y <= t + h) { hd.sel = i; Object.assign(hopt, { kind: hd.marks[i].kind, round: hd.marks[i].round, lv: hd.marks[i].lv }); hd.act = { i, x, y, a: { ...hd.marks[i] } }; hdDraw(); return; } }
+  hd.sel = -1; hd.act = { fresh: true, x, y, px: hlim((x - hd.ox) / W, 0, 1), py: hlim((y - hd.oy) / H, 0, 1) }; hdDraw();
+};
+hdC.onpointermove = e => {
+  if (!hd || !hd.pts.has(e.pointerId)) return; const [x, y] = hat(e); hd.pts.set(e.pointerId, [x, y]); const W = hd.it.pw * hd.k, H = hd.it.ph * hd.k;
+  if (hd.pts.size >= 2) { const [p, q] = [...hd.pts.values()], c = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], l = Math.max(20, Math.hypot(p[0] - q[0], p[1] - q[1])); if (hd.pinch) { hd.ox += c[0] - hd.pinch.c[0]; hd.oy += c[1] - hd.pinch.c[1]; hzoom(l / hd.pinch.l, ...c); } hd.pinch = { c, l }; return; }
+  const o = hd.act; if (!o) return; const u = (x - o.x) / W, v = (y - o.y) / H, least = 6;
+  if (o.fresh) { if (o.i === undefined) { if (Math.hypot(x - o.x, y - o.y) < 8) return; o.i = hd.marks.push({ ...hopt, x: o.px, y: o.py, w: 0, h: 0 }) - 1; hd.sel = o.i; } const px = hlim((x - hd.ox) / W, 0, 1), py = hlim((y - hd.oy) / H, 0, 1); Object.assign(hd.marks[o.i], { x: Math.min(px, o.px), y: Math.min(py, o.py), w: Math.max(Math.abs(px - o.px), least / W), h: Math.max(Math.abs(py - o.py), least / H) }); }
+  else if (o.h) { const a = o.a, L = o.h[0] ? a.x : hlim(a.x + u, 0, a.x + a.w - least / W), R = o.h[0] ? hlim(a.x + a.w + u, a.x + least / W, 1) : a.x + a.w, T = o.h[1] ? a.y : hlim(a.y + v, 0, a.y + a.h - least / H), B = o.h[1] ? hlim(a.y + a.h + v, a.y + least / H, 1) : a.y + a.h; Object.assign(hd.marks[o.i], { x: L, y: T, w: R - L, h: B - T }); }
+  else Object.assign(hd.marks[o.i], { x: hlim(o.a.x + u, 0, 1 - o.a.w), y: hlim(o.a.y + v, 0, 1 - o.a.h) });
+  const a = hd.marks[o.i]; a.w = Math.min(a.w, 1 - a.x); a.h = Math.min(a.h, 1 - a.y); hdOut(); hdDraw();
+};
+hdC.onpointerup = hdC.onpointercancel = e => { if (!hd) return; hd.pts.delete(e.pointerId); hd.pinch = null; hd.act = null; };
+hdC.addEventListener('wheel', e => { if (!hd) return; e.preventDefault(); hzoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, ...hat(e)); }, { passive: false });
+hdC.onkeydown = e => { const a = hsel(), m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (e.key === '+' || e.key === '=') hzoom(1.4); else if (e.key === '-') hzoom(1 / 1.4); else if (!a) return; else if (m) { if (e.shiftKey) { a.w = hlim(a.w + m[0] * .01, .005, 1 - a.x); a.h = hlim(a.h + m[1] * .01, .005, 1 - a.y); } else { a.x = hlim(a.x + m[0] * .005, 0, 1 - a.w); a.y = hlim(a.y + m[1] * .005, 0, 1 - a.h); } hdOut(); hdDraw(); } else if (e.key === 'Delete' || e.key === 'Backspace') $('#hdD').click(); else return; e.preventDefault(); };
+$('#hdZ0').onclick = () => hzoom(1 / 1.6); $('#hdZ1').onclick = () => { const a = hsel(); a ? hzoom(1.6, hd.ox + (a.x + a.w / 2) * hd.it.pw * hd.k, hd.oy + (a.y + a.h / 2) * hd.it.ph * hd.k) : hzoom(1.6); };
+$('#hdA').onclick = () => { const V = $('#hdS'), W = hd.it.pw * hd.k, H = hd.it.ph * hd.k, w = Math.min(.9, 110 / W), h = Math.min(.9, 70 / H); hd.sel = hd.marks.push({ ...hopt, w, h, x: hlim((V.clientWidth / 2 - hd.ox) / W - w / 2, 0, 1 - w), y: hlim((V.clientHeight / 2 - hd.oy) / H - h / 2, 0, 1 - h) }) - 1; hdOut(); hdDraw(); hdC.focus({ preventScroll: true, focusVisible: false }); };
+$('#hdD').onclick = () => { if (!hsel()) return; hd.marks.splice(hd.sel, 1); hd.sel = -1; hdOut(); hdDraw(); };
+$('#hdNo').onclick = () => hdD.close(); hdD.onclose = () => { hd = null; };
+$('#hdOk').onclick = () => { const { it, marks } = hd; it.hide = marks; it.proxy = marks.length ? veil(it.raw, it) : it.raw; it.mini = small(it.proxy, 260); it.icon = small(it.proxy, 150); hdD.close(); pick(cur); };
+$('#hide').onclick = hdOpen; new ResizeObserver(hdDraw).observe($('#hdS'));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function downAll(files) { for (const [i, f] of files.entries()) { if (i) await wait(700); down(f); } } // 한꺼번에 누르면 브라우저가 일부를 버린다
+function down(f) { const u = URL.createObjectURL(f), a = el('a', { href: u, download: f.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+const mb = n => n < 1e6 ? Math.round(n / 1e3) + 'KB' : (n / 1e6).toFixed(1) + 'MB';
+/* 여러 장은 압축하지 않은 ZIP 하나로 */
+const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ n >>> 1 : n >>> 1; return n >>> 0; });
+async function zip(files) {
+  const enc = new TextEncoder(), out = [], dir = [], used = new Set(); let off = 0; const d = new Date(), dt = [d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1, d.getFullYear() - 1980 << 9 | d.getMonth() + 1 << 5 | d.getDate()];
+  for (const [want, f] of files) {
+    let nm = want, n = 2; while (used.has(nm)) nm = want.replace(/(\.[^.]+)$/, `_${n++}$1`); used.add(nm); const name = enc.encode(nm), data = new Uint8Array(await f.arrayBuffer()); let c = ~0; for (let i = 0; i < data.length; i++) c = CRC[(c ^ data[i]) & 255] ^ c >>> 8; c = ~c >>> 0;
+    const head = (sig, cd) => { const h = new DataView(new ArrayBuffer(cd ? 46 : 30)); let o = 0; const p2 = v => { h.setUint16(o, v, true); o += 2; }, p4 = v => { h.setUint32(o, v, true); o += 4; }; p4(sig); if (cd) p2(20); p2(20); p2(0x800); p2(0); p2(dt[0]); p2(dt[1]); p4(c); p4(data.length); p4(data.length); p2(name.length); p2(0); if (cd) { p2(0); p2(0); p2(0); p4(0); p4(off); } return h.buffer; };
+    dir.push(head(0x02014b50, true), name); out.push(head(0x04034b50), name, f); off += 30 + name.length + data.length;
+  }
+  const size = dir.reduce((s, x) => s + x.byteLength, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true); return new Blob([...out, ...dir, e.buffer], { type: 'application/zip' });
+}
+async function run(f) { if (busy) return; lock(true); msg(); let s = ''; try { s = await f(); } catch (e) { console.warn(e); msg(e.name === 'AbortError' ? '' : '만들지 못했어요. 크기를 2048이나 3840으로 줄여서 다시 해 주세요.'); } end(); lock(false); state(s); }
+/* 삼성 인터넷은 '자동 다운로드 차단' 이 처음부터 켜져 있어, 한 번 눌러 여러 개를 받거나 누른 지 5초가 지난 뒤 받는 것을 막는다.
+   그래서 다 만든 다음 창을 띄우고, 누를 때마다 하나씩 받는다. 다른 휴대폰 브라우저는 바로 받기 시작하고 빠진 것만 이 창에서 받는다 */
+const SAMSUNG = /SamsungBrowser/i.test(navigator.userAgent) || !!navigator.userAgentData?.brands?.some(b => /samsung/i.test(b.brand)), TOUCH = matchMedia('(pointer:coarse)').matches;
+const tapped = () => navigator.userActivation ? navigator.userActivation.isActive : true;
+let rd = null;
+function results(fs, auto) { // fs: make() 가 만든 것들
+  const D = $('#rd'), many = fs.length > 1; if (rd) rd.urls.forEach(u => URL.revokeObjectURL(u)); const me = rd = { fs, zip: null, urls: fs.map(o => URL.createObjectURL(o.file)), got: new Set() };
+  $('#rdH').textContent = auto ? `${fs.length}개를 받고 있어요` : `${fs.length}개를 만들었어요`; $('#rdP').textContent = auto ? '빠진 사진이 있으면 아래에서 눌러서 받으세요.' : many ? '이 브라우저는 한 번에 여러 개 받는 것을 막아서, 한 장씩 누르거나 ZIP 하나로 받아요.' : '아래 단추를 누르면 받아져요.';
+  $('#rdL').replaceChildren(...fs.map((o, i) => { const c = el('canvas', { width: o.it.icon.width, height: o.it.icon.height }); c.getContext('2d').drawImage(o.it.icon, 0, 0); const a = el('a', { className: 'btn', href: me.urls[i], download: o.file.name, textContent: '저장', onclick: () => { me.got.add(i); rdDraw(); } }); a.setAttribute('aria-label', o.file.name + ' 저장'); return el('li', {}, c, el('span', {}, el('b', { textContent: o.file.name }), el('span', { className: 'small', textContent: `${picked().length ? o.dir + ' · ' : ''}${mb(o.file.size)}` })), a); }));
+  $('#rdZ').hidden = !many; $('#rdZ').disabled = true; $('#rdZ').textContent = 'ZIP 만드는 중'; if (many) pack(fs).then(z => { if (rd !== me) return; me.zip = z; $('#rdZ').disabled = false; $('#rdZ').textContent = `ZIP 하나로 저장 · ${mb(z.size)}`; }).catch(e => { console.warn(e); $('#rdZ').hidden = true; });
+  if (auto) fs.forEach((_, i) => me.got.add(i)); rdDraw(); D.showModal(); $('#rdL').scrollTop = 0;
+}
+function rdDraw() { const n = rd.fs.length, k = rd.got.size, b = $('#rdN'); b.textContent = n === 1 ? (k ? '다시 저장' : '저장') : k >= n ? '처음부터 다시 받기' : k ? `다음 사진 저장 (${k}/${n})` : `한 장씩 저장 (0/${n})`; [...$('#rdL').children].forEach((li, i) => { li.classList.toggle('got', rd.got.has(i)); li.lastChild.textContent = rd.got.has(i) ? '다시 저장' : '저장'; }); }
+$('#rdN').onclick = () => { if (rd.got.size >= rd.fs.length) rd.got.clear(); const i = rd.fs.findIndex((_, i) => !rd.got.has(i)), li = $('#rdL').children[i]; li.lastChild.click(); li.scrollIntoView({ block: 'nearest' }); };
+$('#rdZ').onclick = () => { if (rd.zip) down(rd.zip); }; $('#rdX').onclick = () => $('#rd').close();
+$('#rd').onclose = () => { const u = rd ? rd.urls : []; rd = null; $('#rdL').replaceChildren(); setTimeout(() => u.forEach(x => URL.revokeObjectURL(x)), 60000); };
+const pack = async fs => { const z = await zip(fs.map(o => [picked().length ? `${o.dir}/${o.file.name}` : o.file.name, o.file])); return new File([z], `frame_${new Set(fs.map(o => o.it)).size}장.zip`, { type: z.type }); };
+async function hand(fs, asZip) { // 만든 것을 기기에 넘긴다. 돌려주는 글은 아래 막대에 나온다
+  const size = total(fs.map(o => o.file)), n = fs.length;
+  if (SAMSUNG && (n > 1 || !tapped())) { results(fs); return `${n}개 만들었어요 · ${size}`; }
+  if (n === 1) { down(fs[0].file); return `저장했어요 · ${size}`; }
+  if (asZip) { state('ZIP으로 묶는 중'); const z = await pack(fs); down(z); return `${n}개를 ZIP으로 저장했어요 · ${mb(z.size)}`; }
+  if (TOUCH) results(fs, true); else msg(`저장했어요: ${fs.map(o => o.file.name).join(', ')}${MANY}`);
+  state(`${n}개 내려받는 중`); await downAll(fs.map(o => o.file)); return `${n}개 저장했어요 · ${size}`;
+}
+const total = fs => mb(fs.reduce((a, f) => a + f.size, 0)), MANY = '\n하나만 받아졌으면 브라우저에서 여러 파일 다운로드를 허용해 주세요.';
+$('#save').onclick = () => !list.length ? $('#file').click() : run(async () => { const it = list[cur]; begin('만드는 중', [it]); const fs = await make(it); end(); return hand(fs, false); });
+$('#all').onclick = () => run(async () => {
+  begin('만드는 중', [...list]); const bad = [], out = await Promise.all(list.map(it => make(it).catch(e => { console.warn(e); step(it, 0); return null; })));
+  for (const [i, r] of out.entries()) if (!r) try { out[i] = await make(list[i]); } catch (e) { console.warn(e); out[i] = []; bad.push(list[i].name); } // 메모리가 모자라 실패한 것은 혼자서 한 번 더
+  end(); const fs = out.flat(); if (!fs.length) throw new Error('모두 실패'); const s = await hand(fs, O.zip); if (bad.length) msg(`만들지 못한 사진: ${bad.join(', ')}\n크기를 2048이나 3840으로 줄여서 다시 해 주세요.`); return s;
+});
+for (const i of ['#file', '#more']) $(i).onchange = e => { add(e.target.files); e.target.value = ''; };
+$('#drop1').onclick = () => { list.splice(cur, 1); back = null; if (list.length === 1 && list[0].own) { Object.assign(O, list[0].own); list[0].own = null; } msg(); pick(cur); };
+$('#margin').oninput = e => { W().margin = +e.target.value; keep(); paint(); }; $('#pos').oninput = e => { (list[cur] || demo).pos = +e.target.value; paint(); }; $('#title').oninput = e => { W().title = e.target.value; keep(); paint(); };
+$('#zip').onchange = e => { O.zip = e.target.checked; keep(); }; $('#type').onchange = e => { O.type = e.target.value; change(); }; $('#size').onchange = e => { O.size = +e.target.value; change(); }; $('#q').oninput = e => { O.q = +e.target.value; $('#qv').textContent = O.q; keep(); };
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); }); addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('over'); add(e.dataTransfer.files); });
+needEdge();
+const fontsReady = Promise.all(['400 20px "Pretendard Frame"', '600 20px "Pretendard Frame"'].map(f => document.fonts.load(f, 'A가'))).then(r => { if (r.some(x => !x.length)) throw 0; paint(); }).catch(() => msg('글꼴을 불러오지 못해 기기 글꼴로 나와요. 새로고침해 주세요.'));
+</script>
+<script src="sample.js" defer></script>
+</body></html>
