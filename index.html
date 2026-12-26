@@ -267,6 +267,7 @@ function plan(it, o, pw, ph) {
 }
 // 사진을 어디까지 잘라야 프레임을 합친 전체가 비율 R 이 되는지 찾는다. 프레임과 글자는 잘리지 않는다
 function cropFor(it, o, R) {
+  if (o.theme === 'cinema') return [it.pw, it.ph]; /* 시네마 자체의 자르기를 유지하고 draw에서 바탕만 늘린다. */
   const { pw, ph } = it, q = (w, h) => { const { L } = plan(it, o, w, h); return L.W / L.H; }, now = q(pw, ph); if (!R || Math.abs(now / R - 1) < .003) return [pw, ph];
   let lo = .04, hi = 1; const wide = now > R; for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2, x = wide ? q(pw * m, ph) : q(pw, ph * m); if (wide ? x > R : x < R) hi = m; else lo = m; }
   return wide ? [pw * hi, ph] : [pw, ph * hi];
@@ -292,7 +293,11 @@ const SITES = {
 };
 // 모양 설정은 모든 사진이 같이 쓰는 O 와, '이 사진만' 으로 바꾼 사진의 it.own 둘이다. 올릴 곳·저장 설정은 언제나 O
 const STYLE = ['theme', 'face', 'color', 'margin', 'ratio', 'title', 'show'], style = o => structuredClone(Object.fromEntries(STYLE.map(k => [k, o[k]])));
-const opt = it => it && it.own ? { ...O, ...it.own } : O, now = () => opt(list[cur]), W = () => { back = null; return list[cur] && list[cur].own || O; }; // now 는 읽기, W 는 쓰기 (모양을 바꾸면 되돌리기는 사라진다)
+const opt = it => it && it.own ? { ...O, ...it.own } : O, now = () => opt(list[cur]);
+const W = () => {
+  if (back) { back = null; scope(); }
+  return list[cur] && list[cur].own || O;
+};
 const spot = (it, k) => (it.at ||= {})[k] ||= { x: .5, y: .5 };
 
 /* ───── 화면 ───── */
@@ -362,7 +367,7 @@ function scope() {
   $('#spread').hidden = !it.own; $('#undo').hidden = !back; $('#wholine').hidden = !it.own && !back;
 }
 $('#spread').onclick = () => { const it = list[cur]; back = { o: style(O), own: list.map(x => [x, x.own]) }; Object.assign(O, structuredClone(it.own)); list.forEach(x => { x.own = null; }); change(); };
-$('#undo').onclick = () => { Object.assign(O, back.o); back.own.forEach(([x, v]) => { x.own = v; }); back = null; change(); };
+$('#undo').onclick = () => { if (!back) return; Object.assign(O, back.o); back.own.forEach(([x, v]) => { x.own = v; }); back = null; change(); };
 // 일하는 동안에는 다른 사진을 봐도 진행 상황이 먼저 나온다. task = { name, at: Map(사진 또는 여는 중인 칸 → 0~1) }
 let task = null, note = '';
 const pie = () => { const p = el('i', { className: 'pie' }); p.setAttribute('aria-hidden', 'true'); return p; };
@@ -377,7 +382,12 @@ function step(key, v) { // key: 사진(it) 또는 여는 중인 칸
 }
 function begin(name, keys) { task = { name, at: new Map(keys.map(k => [k, 0])) }; keys.forEach(k => step(k, 0)); $('nav.bar').hidden = false; }
 function end() { task = null; list.forEach(x => x.tab && x.tab.classList.remove('job', 'fin')); bar(); }
-const small = (src, max) => { const k = Math.min(1, max / Math.max(src.width, src.height)), c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(src.width * k)), height: Math.max(1, Math.round(src.height * k)) }), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); return c; };
+const PREVIEW = 1600, DETAIL = 4096;
+function smallSize(w, h, max) {
+  const k = Math.min(1, max / Math.max(w, h));
+  return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
+}
+const small = (src, max) => { const c = Object.assign(document.createElement('canvas'), smallSize(src.width, src.height, max)), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); return c; };
 function lock(b) { busy = b; for (const e of ['#save', '#all', '#drop1', '#hide', '#more', '#file']) $(e).disabled = b; }
 // 큰 사진을 한꺼번에 펼치면 휴대폰 메모리가 모자라므로, 펼쳐 둔 화소 수가 이만큼을 넘지 않게 한다 (한 화소 = 4바이트)
 const ROOM = (navigator.deviceMemory || 4) >= 8 ? 90e6 : 60e6; let used = 0; const line = [];
@@ -385,7 +395,7 @@ const take = n => new Promise(ok => { line.push([n, ok]); flow(); }), free = n =
 function flow() { while (line.length && (!used || used + line[0][0] <= ROOM)) { const [n, ok] = line.shift(); used += n; ok(); } }
 async function open1(f, tell) {
   const { px = ROOM, ...info } = await readInfo(f); await take(px); tell(.15);
-  try { const bm = await createImageBitmap(f); try { tell(.75); const proxy = small(bm, 1600), it = { file: f, name: f.name, pw: bm.width, ph: bm.height, raw: proxy, hide: [], proxy, mini: small(proxy, 260), icon: small(proxy, 150), info, pos: 50, own: null }; return it; } finally { bm.close(); } } finally { free(px); }
+  try { const bm = await createImageBitmap(f); try { tell(.75); const proxy = small(bm, PREVIEW), it = { file: f, name: f.name, pw: bm.width, ph: bm.height, raw: proxy, hide: [], proxy, mini: small(proxy, 260), icon: small(proxy, 150), info, pos: 50, own: null }; return it; } finally { bm.close(); } } finally { free(px); }
 }
 async function add(files) {
   files = [...files]; if (busy || !files.length) return; lock(true); msg(); const bad = [], first = list.length;
@@ -422,15 +432,28 @@ const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 function noise(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function shrink(t, x, y, w, h, n, m) { do { const w2 = Math.max(n, Math.ceil(w / 2)), h2 = Math.max(m, Math.ceil(h / 2)); t = resized(t, x, y, w, h, w2, h2); x = y = 0; w = w2; h = h2; } while (w > n || h > m); return t; } // 절반씩 줄여 평균을 낸다
 function plain([r, gr, b], n, m, seed) { const t = sheet(n, m), g = t.getContext('2d'), R = noise(seed); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const d = n * m > 1 ? Math.round((R() - .5) * 64) : 0; g.fillStyle = `rgb(${r + d},${gr + d},${b + d})`; g.fillRect(i, j, 1, 1); } return t; } // 사진과 상관없는 칸 무늬
+/* 원본에서 바깥쪽으로 잡고, 두 미리보기에서 경계에 걸친 화소까지 원본 범위에 넣는다. */
+function maskSpan(start, length, full, sizes, target) {
+  const lo = Math.max(0, Math.min(full - 1, Math.floor(start * full)));
+  const hi = Math.max(lo + 1, Math.min(full, Math.ceil((start + length) * full)));
+  const left = Math.min(...sizes.map(n => Math.floor(Math.floor(lo * n / full) * full / n)));
+  const right = Math.max(...sizes.map(n => Math.ceil(Math.ceil(hi * n / full) * full / n)));
+  return [left * target / full, right * target / full];
+}
 function veil(src, it, marks = it.hide) {
   const c = sheet(src.width, src.height), g = c.getContext('2d'); g.drawImage(src, 0, 0);
+  const sizes = [PREVIEW, DETAIL].map(max => smallSize(it.pw, it.ph, max));
   for (const a of marks) {
     if (!(a.w > 0 && a.h > 0)) continue;
-    const X = Math.floor(a.x * c.width), Y = Math.floor(a.y * c.height), W = Math.max(1, Math.min(c.width, Math.ceil((a.x + a.w) * c.width)) - X), H = Math.max(1, Math.min(c.height, Math.ceil((a.y + a.h) * c.height)) - Y);
+    const [l, r] = maskSpan(a.x, a.w, it.pw, sizes.map(s => s.width), c.width);
+    const [t0, b] = maskSpan(a.y, a.h, it.ph, sizes.map(s => s.height), c.height);
+    /* 네모는 원본 범위 안의 온전한 화소만, 타원은 같은 곡선을 따라 자른다. */
+    const low = a.round ? Math.floor : Math.ceil, high = a.round ? Math.ceil : Math.floor;
+    const X = low(l), Y = low(t0), W = high(r) - X, H = high(b) - Y;
     const s = a.w * it.pw / (a.h * it.ph), one = a.kind === 'solid', N = CELL[a.lv], n = one ? 1 : Math.max(1, Math.min(W >> 1, 60, Math.round(s > 1 ? N * s : N))), m = one ? 1 : Math.max(1, Math.min(H >> 1, 60, Math.round(s > 1 ? N : N / s))), soft = a.kind === 'blur';
     let t = one ? plain(TONE[a.tone] || TONE.black, 1, 1, 0) : a.lv === 'hard' ? plain([...shrink(c, X, Y, W, H, 1, 1).getContext('2d').getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => Math.min(220, Math.max(35, Math.round(v / 16) * 16))), n, m, a.seed || 1) : shrink(c, X, Y, W, H, n, m);
     if (soft) for (let i = 0; i < 4; i++) t = resized(t, 0, 0, t.width, t.height, t.width * 2, t.height * 2);
-    g.save(); if (a.round) { g.beginPath(); g.ellipse(X + W / 2, Y + H / 2, W / 2, H / 2, 0, 0, 7); g.clip(); } g.imageSmoothingEnabled = soft; g.imageSmoothingQuality = 'high'; g.clearRect(X, Y, W, H); g.drawImage(t, X, Y, W, H); g.restore(); // 먼저 지워야 투명한 사진에서도 원래 화소가 남지 않는다
+    g.save(); if (a.round) { g.beginPath(); g.ellipse((l + r) / 2, (t0 + b) / 2, (r - l) / 2, (b - t0) / 2, 0, 0, 7); g.clip(); } g.imageSmoothingEnabled = soft; g.imageSmoothingQuality = 'high'; g.clearRect(X, Y, W, H); g.drawImage(t, X, Y, W, H); g.restore(); // 먼저 지워야 투명한 사진에서도 원래 화소가 남지 않는다
   }
   return c;
 }
@@ -451,14 +474,21 @@ function hdDraw() {
 const hzoom = (f, x, y) => { const V = $('#hdS'); x ??= V.clientWidth / 2; y ??= V.clientHeight / 2; const z = hlim(hd.z * f, 1, 12), q = z / hd.z; hd.ox = x - (x - hd.ox) * q; hd.oy = y - (y - hd.oy) * q; hd.z = z; hdDraw(); };
 async function hdOpen() {
   const it = list[cur]; if (!it || busy) return; hd = { it, base: it.raw, marks: it.hide.map(a => ({ ...a })), sel: -1, z: 1, ox: 0, oy: 0, pts: new Map() }; const me = hd; hdOut(); hdD.showModal(); hdDraw(); hdC.focus({ preventScroll: true, focusVisible: false });
-  try { const bm = await createImageBitmap(it.file), b = small(bm, 4096); bm.close(); if (hd === me) { hd.base = b; hdOut(); hdDraw(); } } catch (e) { console.warn('크게 볼 사진을 못 읽음', e); } // 확대했을 때 또렷하게
+  try { const bm = await createImageBitmap(it.file), b = small(bm, DETAIL); bm.close(); if (hd === me) { hd.base = b; hdOut(); hdDraw(); } } catch (e) { console.warn('크게 볼 사진을 못 읽음', e); } // 확대했을 때 또렷하게
 }
 const hat = e => { const b = hdC.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
 hdC.onpointerdown = e => {
   if (!hd || e.button) return; e.preventDefault(); hdC.focus({ preventScroll: true, focusVisible: false }); const [x, y] = hat(e), W = hd.it.pw * hd.k, H = hd.it.ph * hd.k; hd.pts.set(e.pointerId, [x, y]); try { hdC.setPointerCapture(e.pointerId); } catch (_) { /* 붙잡지 못해도 움직임은 받는다 */ }
   if (hd.pts.size === 2) { if (hd.act && hd.act.fresh && hd.marks[hd.act.i]) { hd.marks.splice(hd.act.i, 1); hd.sel = -1; hdOut(); } else if (hd.act && hd.act.a) { Object.assign(hd.marks[hd.act.i], hd.act.a); hdOut(); } hd.act = null; hd.pinch = null; hdDraw(); return; } // 두 손가락은 확대·이동
   if (hd.pts.size > 2) return;
-  const on = a => [hd.ox + a.x * W, hd.oy + a.y * H, a.w * W, a.h * H], s = hsel(); if (s) { const [l, t, w, h] = on(s), c = [[l, t, 0, 0], [l + w, t, 1, 0], [l, t + h, 0, 1], [l + w, t + h, 1, 1]].map(p => [Math.hypot(p[0] - x, p[1] - y), p]).sort((p, q) => p[0] - q[0])[0]; if (c[0] < 24) { hd.act = { i: hd.sel, x, y, a: { ...s }, h: c[1].slice(2) }; return; } }
+  const on = a => [hd.ox + a.x * W, hd.oy + a.y * H, a.w * W, a.h * H], s = hsel();
+  if (s) {
+    const [l, t, w, h] = on(s), right = x > l + w / 2, bottom = y > t + h / 2;
+    const distance = Math.hypot(x - (right ? l + w : l), y - (bottom ? t + h : t));
+    if (distance < Math.min(24, w / 3, h / 3)) {
+      hd.act = { i: hd.sel, x, y, a: { ...s }, h: [right, bottom] }; return;
+    }
+  }
   for (let i = hd.marks.length - 1; i >= 0; i--) { const [l, t, w, h] = on(hd.marks[i]); if (x >= l && x <= l + w && y >= t && y <= t + h) { hd.sel = i; Object.assign(hopt, { kind: hd.marks[i].kind, round: hd.marks[i].round, lv: hd.marks[i].lv, tone: hd.marks[i].tone }); hd.act = { i, x, y, a: { ...hd.marks[i] } }; hdDraw(); return; } }
   hd.sel = -1; hd.act = { fresh: true, x, y, px: hlim((x - hd.ox) / W, 0, 1), py: hlim((y - hd.oy) / H, 0, 1) }; hdDraw();
 };
